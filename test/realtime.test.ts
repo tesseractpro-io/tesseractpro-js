@@ -9,9 +9,9 @@ import {
 } from '../src/index.js';
 import { FakeCentrifugo } from './support/fake-centrifugo.js';
 import { API_KEY, MockServer } from './support/mock-server.js';
-import { fixture } from './support/spec.js';
+import { fixture, fixtures } from './support/spec.js';
 
-const USER = '5d2e8f1a-3b4c-4d5e-8f6a-7b8c9d0e1f2a';
+const USER = '5d1e8c3a-0f2b-4a6d-8e9c-1b2a3c4d5e6f';
 const DRAWINGS = `api_drawings:${USER}`;
 
 let mock: MockServer;
@@ -65,7 +65,7 @@ describe('realtime', () => {
 
     expect(centrifugo.commands[0]?.connect?.token).toBe('t1');
     expect(centrifugo.commands[1]?.subscribe?.channel).toBe(DRAWINGS);
-    const updated = fixture('DrawingEnvelope', 'events');
+    const updated = fixtures<DrawingEvent>('DrawingEnvelope', 'events').find((e) => e.type === 'drawing.updated');
     centrifugo.publish(DRAWINGS, updated, 1);
     centrifugo.publish(DRAWINGS, { type: 'drawing.archived', v: 1, data: {} }, 2);
     centrifugo.publish(DRAWINGS, fixture('DrawingsClearedEnvelope', 'events'), 3);

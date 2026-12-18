@@ -1,19 +1,19 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import {
-  fixture,
   type OpenAPIOperation,
   type OpenAPIParameter,
   openapiErrors,
   operations,
   resolve,
+  responseExample,
   type SpecOperation,
 } from './spec.js';
 
 /**
  * An HTTP server built from spec/openapi.yaml. It routes by the spec's paths,
  * validates every request (path, query, headers, body) and every response
- * against the spec, and answers with the fixtures of the response schema unless
+ * against the spec, and answers with the contract's example of the response unless
  * a test queued a response for the operation. Contract violations are collected
  * in `violations`; tests assert it stays empty.
  */
@@ -65,10 +65,6 @@ function problem(status: number, code: string, detail: string, requestId: string
     code,
     request_id: requestId,
   };
-}
-
-function schemaName(ref: string): string {
-  return ref.slice(ref.lastIndexOf('/') + 1);
 }
 
 function successStatus(op: OpenAPIOperation): number {
@@ -192,14 +188,7 @@ export class MockServer {
     ) {
       headers.ETag = '"v1"';
     }
-    return this.#send(
-      route,
-      res,
-      status,
-      content ? fixture(schemaName(content.schema.$ref)) : undefined,
-      headers,
-      requestId,
-    );
+    return this.#send(route, res, status, content ? responseExample(op.operationId) : undefined, headers, requestId);
   }
 
   #validateRequest(

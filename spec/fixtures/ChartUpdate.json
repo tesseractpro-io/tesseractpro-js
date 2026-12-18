@@ -1,9 +1,8 @@
 [
   {
-    "market": "ethusdt",
-    "timeframe": "4h"
+    "timeframe": "1D"
   },
   {
-    "timeframe": "1D"
+    "market": "eurusd"
   }
 ]
