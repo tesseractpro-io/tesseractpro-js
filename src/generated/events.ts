@@ -11,11 +11,14 @@ export type Version = 1
 
 export interface Origin {
 /**
- * Where the change was made. New values may appear within v1.
+ * Where the change was made: the app, a request with an API key, or
+ * the live console of the API documentation. New values may appear
+ * within v1.
+ * 
  */
-source: ("app" | "api")
+source: ("app" | "api" | "console")
 /**
- * The API key that made the change; `null` for the app.
+ * The API key that made the change; `null` for the app and the console.
  */
 key_id: (string | null)
 }

@@ -28,9 +28,15 @@ the library has a method for it.
 ## Tests
 
 - `test/operations.test.ts` calls every operation of the spec against the mock server, which
-  checks each request and response against `spec/openapi.yaml`.
-- `test/contract.test.ts` checks the fixtures in `spec/fixtures/` against both documents and the
-  realtime event types against `spec/asyncapi.yaml`.
+  checks each request and response against `spec/openapi.yaml` and answers with the contract's
+  example of the response.
+- `test/contract.test.ts` checks that the contract has an example for every operation, message
+  and schema, validates those examples and the extra cases in `spec/fixtures/` against both
+  documents, and checks the realtime event types against `spec/asyncapi.yaml`.
+- Test payloads come from the contract's examples (`fixtures()` in `test/support/spec.ts`).
+  `spec/fixtures/` holds only cases the examples do not show, such as null fields.
+- `test/examples.test.ts` runs the REST examples against the mock server and checks their output
+  against the README.
 - `test/realtime.test.ts` runs the realtime client against a local Centrifugo stand-in.
 
 New behaviour comes with a test. Keep tests deterministic and free of real API keys.

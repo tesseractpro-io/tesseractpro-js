@@ -1,25 +1,57 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { EVENT_TYPES, VERSION } from '../src/index.js';
-import { asyncapi, asyncapiErrors, fixtureNames, fixtures, openapi, openapiErrors } from './support/spec.js';
+import {
+  asyncapi,
+  asyncapiErrors,
+  contractExamples,
+  extraFixtureNames,
+  fixtures,
+  openapi,
+  openapiErrors,
+  operations,
+  responseExample,
+} from './support/spec.js';
 
-describe('fixtures', () => {
+describe('contract examples', () => {
   const schemas = Object.keys(openapi.components.schemas);
   const eventSchemas = Object.keys(asyncapi.components.schemas);
 
+  it('exist for every success response and request body', () => {
+    for (const { operation } of operations) {
+      const success = Object.entries(operation.responses).find(([status]) => status.startsWith('2'));
+      if (success?.[1].content) expect(responseExample(operation.operationId), operation.operationId).toBeDefined();
+      const body = operation.requestBody?.content['application/json'];
+      if (body) expect(body.example ?? body.examples, operation.operationId).toBeDefined();
+    }
+  });
+
+  it('exist for every message', () => {
+    for (const [name, message] of Object.entries(
+      asyncapi.components.messages as Record<string, { examples?: unknown[] }>,
+    )) {
+      expect(message.examples?.length, name).toBeGreaterThan(0);
+    }
+  });
+
   it('cover every schema of both documents', () => {
-    expect(fixtureNames('rest').sort()).toEqual([...schemas].sort());
-    expect(fixtureNames('events').sort()).toEqual([...eventSchemas].sort());
+    expect(schemas.filter((name) => contractExamples(name).length === 0)).toEqual([]);
+    expect(eventSchemas.filter((name) => contractExamples(name, 'events').length === 0)).toEqual([]);
+  });
+
+  it('are extended only by spec/fixtures/ files of known schemas', () => {
+    expect(extraFixtureNames('rest').filter((name) => !schemas.includes(name))).toEqual([]);
+    expect(extraFixtureNames('events').filter((name) => !eventSchemas.includes(name))).toEqual([]);
   });
 
   for (const name of schemas) {
-    it(`${name} fixtures validate`, () => {
+    it(`${name} examples and fixtures validate`, () => {
       for (const value of fixtures(name)) expect(openapiErrors(`#/components/schemas/${name}`, value)).toEqual([]);
     });
   }
 
   for (const name of eventSchemas) {
-    it(`event ${name} fixtures validate`, () => {
+    it(`event ${name} examples and fixtures validate`, () => {
       for (const value of fixtures(name, 'events')) {
         expect(asyncapiErrors(`#/components/schemas/${name}`, value)).toEqual([]);
       }

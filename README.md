@@ -35,10 +35,14 @@ import { TesseractPro } from '@tesseractpro/api';
 const tp = new TesseractPro(); // reads TESSERACTPRO_API_KEY; or new TesseractPro('tpro_…')
 
 const me = await tp.me();
-console.log(me.key.scopes, me.rate_limits);
+console.log(me.key.name, me.key.scopes);
+// Research server [ 'market:read', 'drawings:read', 'drawings:write' ]
 
 const page = await tp.markets.candles('btcusdt', { timeframe: '1h', limit: 100 });
 for (const candle of page.data) console.log(candle.time, candle.close, candle.closed);
+// …
+// 1766052000000 101498.2 true
+// 1766055600000 101873.5 false   (the bar still forming)
 ```
 
 Options: `new TesseractPro(apiKey, { baseUrl, timeout, maxRetries, fetch })`. The base URL
@@ -51,6 +55,7 @@ to 2. Every method also takes `{ signal, timeout, maxRetries, headers }` as its 
 const realtime = await tp.realtime();
 
 realtime.quotes('btcusdt').on('event', ({ data }) => console.log(data.market, data.price));
+// btcusdt 101873.5
 
 const drawings = realtime.drawings();
 drawings.on('event', (event) => {
@@ -220,10 +225,19 @@ isTimeframe('1H'); // false: H is not a unit
 [`examples/`](examples) holds runnable scripts: the last 100 one-hour candles of a market
 (`candles.ts`), a trend line drawn on a layout's chart (`draw.ts`), drawing changes made in the
 app (`watch-drawings.ts`) and the quotes of three markets (`quotes.ts`). With Node 22.18+ or
-Bun, run them from a clone after `pnpm install && pnpm build`:
+Bun, run them from a clone after `pnpm install && pnpm build`. The output below is what they
+print for the examples in the API contract; the tests run them against those examples.
 
 ```sh
-TESSERACTPRO_API_KEY=tpro_… node examples/candles.ts
+$ TESSERACTPRO_API_KEY=tpro_… node examples/candles.ts
+2025-12-18T09:00:00.000Z O 101102.1 H 101640 L 100980.4 C 101500 V 1204.7
+2025-12-18T10:00:00.000Z O 101500 H 101720.3 L 101310 C 101498.2 V 966.1
+2025-12-18T11:00:00.000Z O 101498.2 H 101950 L 101420.5 C 101873.5 V 812.4 (forming)
+```
+
+```sh
+$ TESSERACTPRO_API_KEY=tpro_… node examples/draw.ts
+drew 0c4d2a1b-6e8f-4a0b-9c1d-2e3f4a5b6c7d on Swing, btcusdt 1h
 ```
 
 ## Spec
