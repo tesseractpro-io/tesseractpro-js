@@ -1,8 +1,10 @@
 #!/usr/bin/env node
-// Copies the public API contract from a checkout of the Tesseract Pro monorepo
-// into spec/ and records its version in spec/VERSION.
+// Copies the public API contract into spec/ and records its version in
+// spec/VERSION, either from a checkout of the Tesseract Pro monorepo or from
+// the published files (`<url>/openapi.yaml` and `<url>/asyncapi.yaml`).
 //
 //   node scripts/sync-spec.mjs <path to monorepo checkout>
+//   node scripts/sync-spec.mjs https://api.tesseractpro.io/v1
 //
 // The files are copied verbatim with one exception: the local-development
 // server entries are removed. The script checks that the result parses to the
@@ -17,7 +19,7 @@ import { parse } from 'yaml';
 const root = new URL('..', import.meta.url).pathname;
 const source = process.argv[2];
 if (!source) {
-  console.error('usage: node scripts/sync-spec.mjs <path to monorepo checkout>');
+  console.error('usage: node scripts/sync-spec.mjs <path to monorepo checkout | published base URL>');
   process.exit(2);
 }
 
@@ -65,9 +67,30 @@ function syncAsyncAPI(text) {
   return out;
 }
 
-const openapi = syncOpenAPI(readFileSync(join(source, 'api/openapi/v1.yaml'), 'utf8'));
-const asyncapi = syncAsyncAPI(readFileSync(join(source, 'api/asyncapi/v1.yaml'), 'utf8'));
-const commit = execFileSync('git', ['-C', source, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+async function fetchText(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
+  return res.text();
+}
+
+let openapiText;
+let asyncapiText;
+let origin;
+if (/^https?:\/\//.test(source)) {
+  const base = source.replace(/\/+$/, '');
+  [openapiText, asyncapiText] = await Promise.all([
+    fetchText(`${base}/openapi.yaml`),
+    fetchText(`${base}/asyncapi.yaml`),
+  ]);
+  origin = `${base} (openapi.yaml, asyncapi.yaml)`;
+} else {
+  openapiText = readFileSync(join(source, 'api/openapi/v1.yaml'), 'utf8');
+  asyncapiText = readFileSync(join(source, 'api/asyncapi/v1.yaml'), 'utf8');
+  const commit = execFileSync('git', ['-C', source, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+  origin = `tesseractpro-io/tesseractpro@${commit} (api/openapi/v1.yaml, api/asyncapi/v1.yaml)`;
+}
+const openapi = syncOpenAPI(openapiText);
+const asyncapi = syncAsyncAPI(asyncapiText);
 
 writeFileSync(join(root, 'spec/openapi.yaml'), openapi);
 writeFileSync(join(root, 'spec/asyncapi.yaml'), asyncapi);
@@ -76,9 +99,9 @@ writeFileSync(
   [
     `openapi ${parse(openapi).info.version}`,
     `asyncapi ${parse(asyncapi).info.version}`,
-    `source tesseractpro-io/tesseractpro@${commit} (api/openapi/v1.yaml, api/asyncapi/v1.yaml)`,
+    `source ${origin}`,
     'transformation: the local-development server entries are removed; everything else is verbatim',
     '',
   ].join('\n'),
 );
-console.log(`spec synced from ${commit}`);
+console.log(`spec synced from ${origin}`);

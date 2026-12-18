@@ -41,6 +41,30 @@ the library has a method for it.
 
 New behaviour comes with a test. Keep tests deterministic and free of real API keys.
 
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on every push and pull request, with no secrets: lint and format
+(Biome), the type check of the library and the examples, a check that `pnpm generate` changes
+nothing, the tests on Node 20, 22 and 24, the built package on Node, Bun and Deno
+(`test/runtime/smoke.mjs`), and the contents of the package tarball.
+
+`.github/workflows/spec-sync.yml` runs daily and on demand. It fetches the published contract
+(`https://api.tesseractpro.io/v1/openapi.yaml` and `asyncapi.yaml`) and, when it differs from
+`spec/`, opens a pull request that updates `spec/` and `src/generated/`. A pull request opened by
+a workflow does not start CI on its own: close and reopen it to run the checks.
+
+## Releases
+
+Releases are made by [release-please](https://github.com/googleapis/release-please)
+(`.github/workflows/release.yml`). It keeps a release pull request open on `main` with the next
+version and the changelog, built from the Conventional Commit messages. Merging that pull request
+tags `vX.Y.Z`, creates the GitHub release and attaches the `npm pack` tarball to it, which can be
+installed directly or with `npm install github:tesseractpro-io/tesseractpro-js#vX.Y.Z`.
+
+Publishing to npm is disabled. The `publish` job runs only when the repository variable
+`NPM_PUBLISH` is `true`; it uses npm trusted publishing with provenance, so no registry token is
+stored.
+
 ## Pull requests
 
 Use [Conventional Commits](https://www.conventionalcommits.org) for commit messages

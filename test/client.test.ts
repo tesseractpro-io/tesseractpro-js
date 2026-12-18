@@ -238,7 +238,8 @@ describe('idempotency', () => {
   it('sends a UUIDv4 Idempotency-Key on every POST', async () => {
     await tp.drawings.create(LAYOUT, fixture('DrawingCreate'));
     await tp.createRealtimeToken();
-    const [a, b] = mock.requests.map((r) => r.headers['idempotency-key']);
+    // Only the POSTs of this test: a request an earlier test aborted can reach the mock late.
+    const [a, b] = mock.requests.filter((r) => r.method === 'post').map((r) => r.headers['idempotency-key']);
     expect(a).toMatch(UUID_V4);
     expect(b).toMatch(UUID_V4);
     expect(a).not.toBe(b);
