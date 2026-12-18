@@ -1,0 +1,25 @@
+[
+  {
+    "type": "https://api.tesseractpro.io/problems/validation-failed",
+    "title": "The request is invalid",
+    "status": 422,
+    "detail": "The drawing does not match its tool.",
+    "instance": "/v1/layouts/3f6c1d2e-8a4b-4c3d-9e1f-2a3b4c5d6e7f/drawings",
+    "code": "validation-failed",
+    "request_id": "req_01JFX3K9W8Y7Z6",
+    "errors": [
+      {
+        "field": "points",
+        "message": "the tool takes 2 points, got 3"
+      }
+    ]
+  },
+  {
+    "type": "https://api.tesseractpro.io/problems/insufficient-scope",
+    "title": "The key lacks a scope",
+    "status": 403,
+    "code": "insufficient-scope",
+    "request_id": "req_01JFX3K9W8Y7Z7",
+    "scope": "drawings:write"
+  }
+]

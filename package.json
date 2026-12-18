@@ -1,0 +1,76 @@
+{
+  "name": "@tesseractpro/api",
+  "version": "0.0.0",
+  "description": "Official TypeScript client for the Tesseract Pro API (REST and realtime)",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tesseractpro-io/tesseractpro-js.git"
+  },
+  "homepage": "https://github.com/tesseractpro-io/tesseractpro-js#readme",
+  "bugs": "https://github.com/tesseractpro-io/tesseractpro-js/issues",
+  "keywords": [
+    "tesseract pro",
+    "api",
+    "trading",
+    "charts",
+    "market data",
+    "websocket"
+  ],
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "sideEffects": false,
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "spec/openapi.yaml",
+    "spec/asyncapi.yaml",
+    "spec/VERSION"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "prepare": "tsup",
+    "generate": "node scripts/generate.mjs",
+    "sync-spec": "node scripts/sync-spec.mjs",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p examples",
+    "lint": "biome check .",
+    "format": "biome format --write .",
+    "test": "vitest run",
+    "test:runtimes": "pnpm build && node test/runtime/smoke.mjs node && node test/runtime/smoke.mjs bun && node test/runtime/smoke.mjs deno"
+  },
+  "dependencies": {
+    "centrifuge": "^5.8.0",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
+    "@types/node": "^20.19.43",
+    "@types/ws": "^8.18.2",
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1",
+    "json-schema-to-typescript": "^16.0.0",
+    "openapi-typescript": "^7.13.0",
+    "tsup": "^8.5.1",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2",
+    "yaml": "^2.9.1"
+  },
+  "packageManager": "pnpm@10.20.0"
+}
