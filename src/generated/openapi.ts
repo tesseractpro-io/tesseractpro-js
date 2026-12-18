@@ -275,9 +275,9 @@ export interface paths {
          * @description Returns a short-lived token for the realtime WebSocket. The
          *     connection may subscribe only to the channels the key's scopes allow
          *     (see `channels`); channel names and event payloads are specified in
-         *     `api/asyncapi/v1.yaml`. Call again before `expires_at` to refresh the
-         *     connection (the client libraries do this). Revoking or blocking the
-         *     key closes its connections.
+         *     the realtime API (`/v1/asyncapi.yaml`). Call again before
+         *     `expires_at` to refresh the connection (the client libraries do
+         *     this). Revoking or blocking the key closes its connections.
          */
         post: operations["createRealtimeToken"];
         delete?: never;
