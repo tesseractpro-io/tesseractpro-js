@@ -1,0 +1,96 @@
+name: Spec sync
+
+# Fetches the published API contract and, when it differs from the copy pinned
+# in spec/, regenerates src/generated/ and opens (or updates) a pull request.
+# Until the contract is published the job ends with a notice. Maintainers can
+# still sync from a local checkout of the contract with `pnpm sync-spec <path>`.
+#
+# A pull request opened with GITHUB_TOKEN does not start CI (GitHub prevents
+# workflow recursion): close and reopen it to run the checks. Opening it needs
+# "Allow GitHub Actions to create and approve pull requests" to be enabled.
+
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spec-sync
+  cancel-in-progress: false
+
+env:
+  SPEC_URL: https://api.tesseractpro.io/v1
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Is the contract published?
+        id: published
+        run: |
+          for file in openapi.yaml asyncapi.yaml; do
+            code=$(curl -sS -o /dev/null -w '%{http_code}' "$SPEC_URL/$file" || true)
+            case "$code" in
+              200) ;;
+              000|404)
+                echo "::notice::$SPEC_URL/$file is not published yet (HTTP $code); nothing to sync."
+                echo "published=false" >> "$GITHUB_OUTPUT"
+                exit 0 ;;
+              *)
+                echo "::error::$SPEC_URL/$file answered HTTP $code"
+                exit 1 ;;
+            esac
+          done
+          echo "published=true" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.published.outputs.published == 'true'
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: steps.published.outputs.published == 'true'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.published.outputs.published == 'true'
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Sync and regenerate
+        id: sync
+        if: steps.published.outputs.published == 'true'
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm sync-spec "$SPEC_URL"
+          if git diff --quiet -- spec/openapi.yaml spec/asyncapi.yaml; then
+            echo "The published contract matches spec/."
+            git checkout -- spec
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          pnpm generate
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+          echo "version=$(sed -n 's/^openapi //p' spec/VERSION)" >> "$GITHUB_OUTPUT"
+      - uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
+        if: steps.sync.outputs.changed == 'true'
+        with:
+          branch: spec-sync
+          delete-branch: true
+          add-paths: |
+            spec/
+            src/generated/
+          commit-message: "feat(spec): sync the API contract to ${{ steps.sync.outputs.version }}"
+          title: "feat(spec): sync the API contract to ${{ steps.sync.outputs.version }}"
+          body: |
+            The published API contract (${{ env.SPEC_URL }}) differs from the copy in `spec/`.
+            This pull request updates `spec/` and regenerates `src/generated/`.
+
+            CI fails while an operation, channel or event type of the new contract has no
+            hand-written counterpart in the library; add it on this branch.
+
+            Pull requests opened by this workflow do not start CI on their own: close and
+            reopen this pull request to run the checks.
