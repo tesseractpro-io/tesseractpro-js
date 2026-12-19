@@ -9,7 +9,7 @@ export class DrawingTools {
     this.#client = client;
   }
 
-  /** The built-in tools and the caller's tscript drawing tools (`listDrawingTools`). */
+  /** The built-in tools and the caller's TScript drawing tools (`listDrawingTools`). */
   async list(options?: RequestOptions): Promise<DrawingTool[]> {
     return (await this.#client.request<DrawingToolList>({ method: 'GET', path: '/drawing-tools', options })).data.data;
   }

@@ -197,7 +197,7 @@ export class Fills {
     this.#client = client;
   }
 
-  /** The account's fills, newest first (`listFills`); `realized: true` for the closing trades only. */
+  /** The account's fills, newest first (`listFills`); `realized: true` for the fills that reduced or closed a position only, a close at the entry price included. */
   list(
     accountId: string,
     params: Omit<ListFillsParams, 'cursor'> = {},

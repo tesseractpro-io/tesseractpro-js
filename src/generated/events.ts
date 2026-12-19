@@ -9,6 +9,9 @@ type Schemas = components['schemas'];
  */
 export type Version = 1
 
+/**
+ * Where a change to a layout or drawing was made.
+ */
 export interface Origin {
 /**
  * Where the change was made: the app, a request with an API key, or
@@ -19,101 +22,239 @@ export interface Origin {
  */
 source: ("app" | "api" | "console" | "system")
 /**
- * The API key that made the change; `null` when no API key made it.
+ * The API key that made the change, with a request of its own or in
+ * the live console of the API documentation, which always acts as
+ * one of the user's keys; `null` for changes made in the app or by
+ * Tesseract Pro.
+ * 
  */
 key_id: (string | null)
 }
+/**
+ * The fields every layout and drawing event has.
+ */
 export interface AccountEventBase {
 origin: Origin
+/**
+ * When the change was made.
+ */
 occurred_at: string
 }
+/**
+ * The `quote` event of `api_quotes`, the latest price of a market.
+ */
 export interface QuoteEnvelope {
+/**
+ * The event type.
+ */
 type: "quote"
 v: Version
 data: Schemas['Quote']
 }
+/**
+ * The `candle` event of `api_candles`, the forming candle of a market and timeframe or its final values.
+ */
 export interface CandleEnvelope {
+/**
+ * The event type.
+ */
 type: "candle"
 v: Version
+/**
+ * The candle and where it belongs.
+ */
 data: {
 market: Schemas['MarketId']
 timeframe: Schemas['Timeframe']
 candle: Schemas['Candle']
 }
 }
+/**
+ * The `trades` event of `api_trades`, a batch of executed trades of a market.
+ */
 export interface TradesEnvelope {
+/**
+ * The event type.
+ */
 type: "trades"
 v: Version
+/**
+ * The trades and their market.
+ */
 data: {
 market: Schemas['MarketId']
 /**
+ * The trades, in trade key order.
+ * 
  * @minItems 1
  */
 trades: [Schemas['Trade'], ...(Schemas['Trade'])[]]
 }
 }
+/**
+ * The `layout.created` and `layout.updated` events of `api_layouts`, a layout as it is now.
+ */
 export interface LayoutEnvelope {
+/**
+ * The event type.
+ */
 type: ("layout.created" | "layout.updated")
 v: Version
+/**
+ * The layout and where the change was made.
+ */
 data: (AccountEventBase & {
 layout: Schemas['Layout']
 })
 }
+/**
+ * The `layout.deleted` event of `api_layouts`.
+ */
 export interface LayoutDeletedEnvelope {
+/**
+ * The event type.
+ */
 type: "layout.deleted"
 v: Version
+/**
+ * The deleted layout and where the change was made.
+ */
 data: (AccountEventBase & {
+/**
+ * The id of the deleted layout.
+ */
 layout_id: string
 })
 }
+/**
+ * The `drawing.created` and `drawing.updated` events of `api_drawings`, a drawing as it is now.
+ */
 export interface DrawingEnvelope {
+/**
+ * The event type.
+ */
 type: ("drawing.created" | "drawing.updated")
 v: Version
+/**
+ * The drawing and where the change was made.
+ */
 data: (AccountEventBase & {
 drawing: Schemas['Drawing']
 })
 }
+/**
+ * The `drawing.deleted` event of `api_drawings`.
+ */
 export interface DrawingDeletedEnvelope {
+/**
+ * The event type.
+ */
 type: "drawing.deleted"
 v: Version
+/**
+ * The deleted drawing, where it was, and where the change was made.
+ */
 data: (AccountEventBase & {
+/**
+ * The id of the deleted drawing.
+ */
 drawing_id: string
+/**
+ * The layout it was on.
+ */
 layout_id: string
 market: Schemas['MarketId']
+/**
+ * The timeframe it was on; `null` below one second.
+ */
 timeframe: (Schemas['Timeframe'] | null)
 })
 }
+/**
+ * The `drawings.cleared` event of `api_drawings`, all drawings of a chart deleted at once.
+ */
 export interface DrawingsClearedEnvelope {
+/**
+ * The event type.
+ */
 type: "drawings.cleared"
 v: Version
+/**
+ * The chart that was cleared and where the change was made.
+ */
 data: (AccountEventBase & {
+/**
+ * The layout of the chart.
+ */
 layout_id: string
 market: Schemas['MarketId']
+/**
+ * The chart's timeframe; `null` below one second.
+ */
 timeframe: (Schemas['Timeframe'] | null)
+/**
+ * How many drawings were deleted.
+ */
 deleted_count: number
 })
 }
+/**
+ * The field every order, fill and position event has.
+ */
 export interface TradingEventBase {
+/**
+ * When the change happened.
+ */
 occurred_at: string
 }
+/**
+ * The `order.updated` event of `api_orders`.
+ */
 export interface OrderEnvelope {
+/**
+ * The event type.
+ */
 type: "order.updated"
 v: Version
+/**
+ * The order as it is now.
+ */
 data: (TradingEventBase & {
 order: Schemas['Order']
 })
 }
+/**
+ * The `fill` event of `api_fills`.
+ */
 export interface FillEnvelope {
+/**
+ * The event type.
+ */
 type: "fill"
 v: Version
+/**
+ * The new fill.
+ */
 data: (TradingEventBase & {
 fill: Schemas['Fill']
 })
 }
+/**
+ * The `positions` event of `api_positions`.
+ */
 export interface PositionsEnvelope {
+/**
+ * The event type.
+ */
 type: "positions"
 v: Version
+/**
+ * Every open position of one account.
+ */
 data: (TradingEventBase & {
+/**
+ * The paper trading account.
+ */
 account_id: string
 /**
  * Every open position of the account; empty when none is left.
@@ -121,17 +262,47 @@ account_id: string
 positions: Schemas['Position'][]
 })
 }
+/**
+ * The `position.closed` event of `api_positions`.
+ */
 export interface PositionClosedEnvelope {
+/**
+ * The event type.
+ */
 type: "position.closed"
 v: Version
+/**
+ * The closed position and why it closed.
+ */
 data: (TradingEventBase & {
+/**
+ * The paper trading account.
+ */
 account_id: string
 market: Schemas['MarketId']
+/**
+ * The position's side.
+ */
 side: ("long" | "short")
+/**
+ * The closed quantity, in the market's base asset.
+ */
 quantity: number
+/**
+ * The average entry price, in the market's quote currency.
+ */
 entry_price: number
+/**
+ * The price of the closing fill.
+ */
 exit_price: number
+/**
+ * The profit or loss the close realized.
+ */
 realized_pnl: number
+/**
+ * The position's leverage.
+ */
 leverage: number
 /**
  * `manual`: closed by an order of the owner (the app, the API, a
@@ -146,12 +317,27 @@ reason: ("manual" | "stop_loss" | "take_profit" | "liquidation")
 fill_id: string
 })
 }
+/**
+ * The `margin.warning` event of `api_positions`.
+ */
 export interface MarginWarningEnvelope {
+/**
+ * The event type.
+ */
 type: "margin.warning"
 v: Version
+/**
+ * The position close to liquidation.
+ */
 data: (TradingEventBase & {
+/**
+ * The paper trading account.
+ */
 account_id: string
 market: Schemas['MarketId']
+/**
+ * The position's side.
+ */
 side: ("long" | "short")
 /**
  * Effective margin over initial margin. The warning comes at
@@ -160,27 +346,60 @@ side: ("long" | "short")
  * 
  */
 margin_ratio: number
+/**
+ * The price at which the position is liquidated.
+ */
 liquidation_price: number
 })
 }
+/**
+ * The `balance` event of `api_trading_accounts`.
+ */
 export interface BalanceEnvelope {
+/**
+ * The event type.
+ */
 type: "balance"
 v: Version
+/**
+ * The account's balance as it is now.
+ */
 data: (TradingEventBase & {
 balance: Schemas['TradingBalance']
 })
 }
+/**
+ * The `trading_account.created` and `trading_account.updated` events of `api_trading_accounts`.
+ */
 export interface TradingAccountEnvelope {
+/**
+ * The event type.
+ */
 type: ("trading_account.created" | "trading_account.updated")
 v: Version
+/**
+ * The account as it is now, and where the change was made.
+ */
 data: (AccountEventBase & {
 account: Schemas['TradingAccount']
 })
 }
+/**
+ * The `trading_account.deleted` event of `api_trading_accounts`.
+ */
 export interface TradingAccountDeletedEnvelope {
+/**
+ * The event type.
+ */
 type: "trading_account.deleted"
 v: Version
+/**
+ * The deleted account, and where the change was made.
+ */
 data: (AccountEventBase & {
+/**
+ * The paper trading account.
+ */
 account_id: string
 })
 }

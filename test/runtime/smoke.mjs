@@ -7,6 +7,7 @@
 
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
+import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 
 const runtime = process.argv[2];
@@ -105,7 +106,7 @@ const http = createServer((req, res) => {
 await new Promise((done) => http.listen(0, '127.0.0.1', done));
 
 const [bin, ...args] = commands[runtime];
-const child = spawn(bin, [...args, new URL('child.mjs', import.meta.url).pathname], {
+const child = spawn(bin, [...args, fileURLToPath(new URL('child.mjs', import.meta.url))], {
   env: { ...process.env, TESSERACTPRO_API_KEY: KEY, SMOKE_BASE_URL: `http://127.0.0.1:${http.address().port}/v1` },
   stdio: 'inherit',
 });

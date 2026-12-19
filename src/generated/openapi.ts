@@ -193,7 +193,7 @@ export interface paths {
         /**
          * Tools that drawings can be made with
          * @description The drawing tools the caller can place: the built-in tools and the
-         *     tscript drawing tools the caller owns or uses. A tool fixes how many
+         *     TScript drawing tools the caller owns or uses. A tool fixes how many
          *     points a drawing has and which settings (`constants`) it takes; the
          *     app and the API validate drawings against the same definition.
          */
@@ -557,8 +557,9 @@ export interface paths {
         /**
          * Fills of a paper trading account
          * @description Every fill, newest first. With `realized=true` only the fills that
-         *     realized a profit or loss: the closing trades the trade journal
-         *     lists, one per close (a position closed in three parts has three).
+         *     reduced or closed a position: the closing trades the trade journal
+         *     lists, one per close (a position closed in three parts has three),
+         *     a close at the entry price included.
          */
         get: operations["listFills"];
         put?: never;
@@ -599,12 +600,14 @@ export interface components {
             type: string;
             /** @description Short summary, the same for every occurrence of the code. */
             title: string;
+            /** @description The HTTP status of the response. */
             status: number;
             /** @description Explanation of this occurrence. */
             detail?: string;
             /** @description The request path. */
             instance?: string;
             code: components["schemas"]["ProblemCode"];
+            /** @description The request's id, also sent as the `Request-Id` header. Quote it to support. */
             request_id: string;
             /** @description With `insufficient-scope`, the scope the operation needs. */
             scope?: components["schemas"]["Scope"];
@@ -624,12 +627,17 @@ export interface components {
          * @enum {string}
          */
         ProblemCode: "invalid-request" | "unauthenticated" | "invalid-api-key" | "api-key-expired" | "plan-required" | "insufficient-scope" | "api-key-blocked" | "api-access-suspended" | "account-blocked" | "not-found" | "trades-not-recorded" | "idempotency-in-progress" | "precondition-failed" | "validation-failed" | "unsupported-timeframe" | "idempotency-key-reused" | "rate-limited" | "internal" | "unavailable" | "order-rejected" | "idempotency-key-required" | "trading-suspended" | "trading-account-disabled" | "trading-disabled";
+        /** @description One invalid field of a request body. */
         FieldError: {
             /** @description JSON path of the field (`points`, `points[1].price`, `constants.width`). */
             field: string;
+            /** @description What is wrong with the field, in words for people. */
             message: string;
         };
-        /** @enum {string} */
+        /**
+         * @description A permission of an API key. A write scope includes the read scope of the same things.
+         * @enum {string}
+         */
         Scope: "market:read" | "layouts:read" | "layouts:write" | "drawings:read" | "drawings:write" | "trading:read" | "trading:write";
         /**
          * @description Integer multiple and unit; see Conventions.
@@ -648,6 +656,7 @@ export interface components {
          * @example btc.d
          */
         MarketId: string;
+        /** @description A chart's id, unique within its layout. */
         ChartId: string;
         /**
          * @description Asset class. An open set; new values may appear within v1.
@@ -658,27 +667,48 @@ export interface components {
          * @example metal
          */
         AssetType: string;
+        /** @description The key in use, its owner and the rate limits that apply to it. */
         Me: {
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description The id of the user who created the key; the key acts as this user. Account channels carry it.
+             */
             user_id: string;
-            /** @enum {string} */
+            /**
+             * @description The owner's plan. Only the paid Pro plan has API access.
+             * @enum {string}
+             */
             plan: "pro";
+            /** @description The key that sent the request. */
             key: components["schemas"]["ApiKeyInfo"];
+            /** @description The budgets in force for the key. */
             rate_limits: components["schemas"]["RateLimits"];
         };
+        /** @description An API key as Settings shows it; never the key itself. */
         ApiKeyInfo: {
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description The key's id. Realtime events of changes made with this key carry it as `origin.key_id`.
+             */
             id: string;
+            /** @description The name the key was given when it was created. */
             name: string;
             /**
              * @description The first 12 characters of the key, as shown in Settings.
              * @example tpro_Xk3v9Qa
              */
             prefix: string;
+            /** @description What the key may do. */
             scopes: components["schemas"]["Scope"][];
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description When the key was created.
+             */
             created_at: string;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description When the key stops working; `null` for a key that does not expire.
+             */
             expires_at: string | null;
         };
         /** @description The budgets that apply to this key. */
@@ -700,43 +730,60 @@ export interface components {
              */
             orders_per_minute?: number;
         };
+        /** @description A market whose prices the charts show. */
         Market: {
             id: components["schemas"]["MarketId"];
-            /** @example Bitcoin */
+            /**
+             * @description The market's name as the app shows it.
+             * @example Bitcoin
+             */
             name: string | null;
-            /** @example btcusdt */
+            /**
+             * @description The symbol the market trades under at its source.
+             * @example btcusdt
+             */
             symbol: string | null;
             /**
-             * @description Quote currency.
+             * @description Quote currency, the currency prices are in (`usdt` for btcusdt).
              * @example usdt
              */
             currency: string | null;
             asset_type: components["schemas"]["AssetType"];
-            /** @description Price decimals. */
+            /** @description The number of decimals the app shows the market's prices with. */
             precision: number;
             /** @description Trades around the clock (no session calendar). */
             continuous: boolean;
             /** @description In a trading session right now. */
             market_open: boolean;
-            /** Format: uri */
+            /**
+             * Format: uri
+             * @description The market's icon; `null` when it has none.
+             */
             icon_url?: string | null;
+            /** @description The step a traded quantity moves in, in units of the base asset (bitcoin for btcusdt); `null` when unknown. */
             lot_size?: number | null;
+            /** @description The smallest tradable quantity, in units of the base asset; `null` when unknown. */
             min_quantity?: number | null;
+            /** @description What the API offers for this market. */
             capabilities: components["schemas"]["MarketCapabilities"];
         };
+        /** @description What the API offers for a market beyond quotes and candles. */
         MarketCapabilities: {
             /** @description Records individual trades (`GET /markets/{market}/trades`, the `api_trades` channel). */
             trades: boolean;
         };
+        /** @description A page of markets, ordered by identifier. */
         MarketPage: {
+            /** @description The markets of this page. */
             data: components["schemas"]["Market"][];
             next_cursor: components["schemas"]["NextCursor"];
         };
         /** @description Pass as `cursor` for the next page; `null` on the last page. */
         NextCursor: string | null;
+        /** @description The latest price of a market and its change over the last day. */
         Quote: {
             market: components["schemas"]["MarketId"];
-            /** @description Last price; `null` before the first price. */
+            /** @description Last price, in the market's quote currency (`currency` of the market); `null` before the first price. */
             price: number | null;
             /**
              * @description Change against 24 hours ago (continuous markets) or the previous
@@ -749,24 +796,32 @@ export interface components {
              */
             time: number | null;
         };
+        /** @description The quotes of the markets asked for, in the order asked. */
         QuoteList: {
+            /** @description One quote per market asked for. */
             data: components["schemas"]["Quote"][];
         };
+        /** @description One bar of a market on one timeframe. Prices are in the market's quote currency. */
         Candle: {
             /**
              * Format: int64
              * @description Bar open time, epoch ms.
              */
             time: number;
+            /** @description The first price of the bar. */
             open: number;
+            /** @description The highest price of the bar. */
             high: number;
+            /** @description The lowest price of the bar. */
             low: number;
+            /** @description The last price of the bar; the latest price while the bar is forming. */
             close: number;
             /** @description Traded volume; 0 for markets that report none. */
             volume: number;
             /** @description False for the bar still forming. */
             closed: boolean;
         };
+        /** @description A page of candles of one market and timeframe. Pages walk back in time. */
         CandlePage: {
             market: components["schemas"]["MarketId"];
             timeframe: components["schemas"]["Timeframe"];
@@ -775,6 +830,7 @@ export interface components {
             /** @description Older bars; `null` when none remain in the range. */
             next_cursor: components["schemas"]["NextCursor"];
         };
+        /** @description One executed trade of a market that records trades. */
         Trade: {
             /** @description Trade key, unique and increasing per market. A string because it exceeds 2^53. */
             id: string;
@@ -783,7 +839,9 @@ export interface components {
              * @description Execution time, epoch ms.
              */
             time: number;
+            /** @description The price the trade executed at, in the market's quote currency (`currency` of the market; USDT for btcusdt). */
             price: number;
+            /** @description The quantity traded, in units of the base asset (bitcoin for btcusdt). */
             size: number;
             /**
              * @description The aggressor's side.
@@ -791,37 +849,60 @@ export interface components {
              */
             side: "buy" | "sell";
         };
+        /** @description A page of trades of one market, oldest first. */
         TradePage: {
             market: components["schemas"]["MarketId"];
             /** @description Oldest first. */
             data: components["schemas"]["Trade"][];
             next_cursor: components["schemas"]["NextCursor"];
         };
+        /** @description A layout without its charts, as lists show it. */
         LayoutSummary: {
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description The layout's id.
+             */
             id: string;
+            /** @description The layout's name as the app shows it. */
             name: string;
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description The space the layout belongs to.
+             */
             space_id: string;
             /** @description The default layout of its space, which space owners and admins edit. */
             is_space_default: boolean;
+            /** @description How many charts the layout has. */
             chart_count: number;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description When the layout was created.
+             */
             created_at: string;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description When the layout last changed.
+             */
             updated_at: string;
         };
+        /** @description A page of layouts, last changed first. */
         LayoutPage: {
+            /** @description The layouts of this page. */
             data: components["schemas"]["LayoutSummary"][];
             next_cursor: components["schemas"]["NextCursor"];
         };
+        /** @description A layout with its charts. */
         Layout: components["schemas"]["LayoutSummary"] & {
             /** @description The layout's charts, tiled ones in reading order, then floating ones. */
             charts: components["schemas"]["Chart"][];
         };
+        /** @description A chart of a layout. */
         Chart: {
             id: components["schemas"]["ChartId"];
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description The layout the chart belongs to.
+             */
             layout_id: string;
             /**
              * @description The chart's own market; `null` when the chart follows the market
@@ -830,97 +911,154 @@ export interface components {
             market: components["schemas"]["MarketId"] | null;
             /** @description `null` when the chart's timeframe cannot be written in the public form (below one second). */
             timeframe: components["schemas"]["Timeframe"] | null;
-            /** @enum {string} */
+            /**
+             * @description Whether the chart sits in the layout's grid or floats over it.
+             * @enum {string}
+             */
             placement: "tiled" | "floating";
         };
+        /** @description The changes to a chart; at least one field. */
         ChartUpdate: {
+            /** @description The market the chart shows from now on. */
             market?: components["schemas"]["MarketId"];
+            /** @description The timeframe the chart shows from now on. */
             timeframe?: components["schemas"]["Timeframe"];
         };
+        /** @description A tool drawings are made with. */
         DrawingTool: {
             /** @description The tool id drawings name in `tool_id`. */
             id: string;
-            /** @example Fibonacci Retracement */
+            /**
+             * @description The tool's name as the app's tool menu shows it.
+             * @example Fibonacci Retracement
+             */
             name: string;
+            /** @description The group of the tool menu the tool is in. */
             category: string;
             /** @description Points every drawing of this tool has. */
             point_count: number;
+            /** @description Names of the points, in order; absent when the tool does not name them. */
             point_names?: string[];
-            /** @description Ships with Tesseract Pro; otherwise a tscript drawing tool of the caller's. */
+            /** @description Ships with Tesseract Pro; otherwise a TScript drawing tool of the caller's. */
             built_in: boolean;
             /** @description The settings a drawing of this tool takes. */
             constants: components["schemas"]["DrawingToolConstant"][];
         };
+        /** @description A setting of a drawing tool. */
         DrawingToolConstant: {
+            /** @description The key of the setting in a drawing's `constants`. */
             name: string;
             /**
              * @description Value type. New types may be added within v1.
              * @enum {string}
              */
             type: "int" | "float" | "bool" | "color" | "string" | "select";
+            /** @description The setting's name as the app shows it. */
             label: string;
             /** @description Value a drawing gets when it leaves the constant out. */
             default: number | boolean | string;
+            /** @description The lowest value of an `int` or `float`; `null` or absent for no bound. */
             min?: number | null;
+            /** @description The highest value of an `int` or `float`; `null` or absent for no bound. */
             max?: number | null;
             /** @description Allowed values of a `select`. */
             options?: string[];
         };
+        /** @description The drawing tools the key's owner may draw with. */
         DrawingToolList: {
+            /** @description The built-in tools, then the owner's TScript drawing tools. */
             data: components["schemas"]["DrawingTool"][];
         };
+        /** @description A point of a drawing on the chart. */
         Point: {
             /** @description Epoch ms; fractions place a point between bars. */
             time: number;
+            /** @description The price the point sits at, in the market's quote currency. */
             price: number;
         };
+        /** @description A drawing on a layout's charts of one market. */
         Drawing: {
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description The drawing's id.
+             */
             id: string;
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description The layout the drawing is on.
+             */
             layout_id: string;
             market: components["schemas"]["MarketId"];
             /** @description `null` when the drawing was made on a timeframe the public form cannot write (below one second). */
             timeframe: components["schemas"]["Timeframe"] | null;
+            /** @description The tool the drawing was made with (`id` of a drawing tool). */
             tool_id: string;
+            /** @description The drawing's points, as many as its tool's `point_count`. */
             points: components["schemas"]["Point"][];
             /** @description Every constant of the tool, set or default. */
             constants: {
                 [key: string]: unknown;
             };
+            /** @description Hidden in the app; it keeps its place and can be shown again. */
             hidden: boolean;
             /** @description Shown on every timeframe of the market. */
             global: boolean;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description When the drawing was made.
+             */
             created_at: string;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description When the drawing last changed.
+             */
             updated_at: string;
         };
+        /** @description A new drawing. */
         DrawingCreate: {
+            /** @description The market to draw on. */
             market: components["schemas"]["MarketId"];
+            /** @description The timeframe to draw on. */
             timeframe: components["schemas"]["Timeframe"];
+            /** @description The tool to draw with (`id` of a drawing tool). */
             tool_id: string;
+            /** @description Exactly the tool's `point_count` points. */
             points: components["schemas"]["Point"][];
+            /** @description Settings of the tool, by name; the ones left out take the tool's defaults. */
             constants?: {
                 [key: string]: unknown;
             };
-            /** @default false */
+            /**
+             * @description Hide the drawing in the app.
+             * @default false
+             */
             hidden?: boolean;
-            /** @default false */
+            /**
+             * @description Show the drawing on every timeframe of the market.
+             * @default false
+             */
             global?: boolean;
         };
+        /** @description The changes to a drawing; at least one field. */
         DrawingUpdate: {
+            /** @description Replaces all points; exactly the tool's `point_count`. */
             points?: components["schemas"]["Point"][];
+            /** @description Sets the settings given and keeps the others. */
             constants?: {
                 [key: string]: unknown;
             };
+            /** @description Hide or show the drawing in the app. */
             hidden?: boolean;
+            /** @description Show the drawing on every timeframe of the market, or only on its own. */
             global?: boolean;
         };
+        /** @description A page of drawings, oldest first. */
         DrawingPage: {
+            /** @description The drawings of this page. */
             data: components["schemas"]["Drawing"][];
             next_cursor: components["schemas"]["NextCursor"];
         };
+        /** @description A connection token of the realtime WebSocket. */
         RealtimeToken: {
             /** @description Connection token for the WebSocket. */
             token: string;
@@ -931,6 +1069,7 @@ export interface components {
             expires_at: string;
             /**
              * Format: uri
+             * @description Where to connect with the token.
              * @example wss://api.tesseractpro.io/v1/realtime/websocket
              */
             websocket_url: string;
@@ -946,9 +1085,14 @@ export interface components {
              */
             channels: string[];
         };
+        /** @description A paper trading account of the key's owner. */
         TradingAccount: {
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description The account's id.
+             */
             id: string;
+            /** @description The account's name as the app shows it. */
             name: string;
             /**
              * @description Where orders go. `paper`, play money at live prices, is the only one. An open set.
@@ -981,12 +1125,20 @@ export interface components {
              *     be cancelled.
              */
             disabled: boolean;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description When the account was created.
+             */
             created_at: string;
         };
+        /** @description A new paper trading account. */
         TradingAccountCreate: {
+            /** @description The account's name. */
             name: string;
-            /** @enum {string} */
+            /**
+             * @description `spot` trades at 1x; `futures` with leverage, long or short.
+             * @enum {string}
+             */
             market_type: "spot" | "futures";
             /**
              * @description Starting balance in USDT.
@@ -994,13 +1146,22 @@ export interface components {
              */
             initial_balance?: number;
         };
+        /** @description The key owner's paper trading accounts. */
         TradingAccountList: {
+            /** @description The accounts. */
             data: components["schemas"]["TradingAccount"][];
         };
+        /** @description The balance of a paper trading account. */
         TradingBalance: {
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description The account the balance belongs to.
+             */
             account_id: string;
-            /** @example USDT */
+            /**
+             * @description Currency of the balance.
+             * @example USDT
+             */
             currency: string;
             /** @description Money free for new orders. Below zero when open losses exceed it. */
             available: number;
@@ -1009,7 +1170,9 @@ export interface components {
             /** @description Equity, `available + locked` plus the open profit or loss of the positions. */
             total: number;
         };
+        /** @description A position's stop loss or take profit. */
         PositionExit: {
+            /** @description The price the position closes at. */
             price: number;
             /**
              * Format: uuid
@@ -1017,11 +1180,18 @@ export interface components {
              */
             order_id: string;
         };
+        /** @description An open position of a paper trading account in one market. */
         Position: {
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description The account that holds the position.
+             */
             account_id: string;
             market: components["schemas"]["MarketId"];
-            /** @enum {string} */
+            /**
+             * @description `long` gains when the price rises, `short` when it falls.
+             * @enum {string}
+             */
             side: "long" | "short";
             /** @description Size in the market's base currency. */
             quantity: number;
@@ -1029,6 +1199,7 @@ export interface components {
             entry_price: number;
             /** @description The live price the profit or loss is calculated with. */
             mark_price: number;
+            /** @description The leverage of the position. */
             leverage: number;
             /**
              * @description The position's own (isolated) margin, its initial margin. Its
@@ -1043,23 +1214,37 @@ export interface components {
             unrealized_pnl: number;
             /** @description Profit or loss already realized by reducing the position. */
             realized_pnl: number;
+            /** @description The stop loss; `null` without one. */
             stop_loss: components["schemas"]["PositionExit"] | null;
+            /** @description The take profit; `null` without one. */
             take_profit: components["schemas"]["PositionExit"] | null;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description When the position was opened.
+             */
             opened_at: string;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description When the position last changed.
+             */
             updated_at: string;
         };
+        /** @description The open positions of a paper trading account. */
         PositionList: {
+            /** @description The positions. */
             data: components["schemas"]["Position"][];
         };
+        /** @description The changes to a position's stop loss and take profit; at least one field. */
         PositionUpdate: {
             /** @description The stop loss price; `null` removes the stop loss. */
             stop_loss_price?: number | null;
             /** @description The take profit price; `null` removes the take profit. */
             take_profit_price?: number | null;
         };
-        /** @enum {string} */
+        /**
+         * @description `buy` or `sell`.
+         * @enum {string}
+         */
         OrderSide: "buy" | "sell";
         /**
          * @description `gtc` (good till cancelled) rests until it fills or is cancelled.
@@ -1069,12 +1254,22 @@ export interface components {
          * @enum {string}
          */
         TimeInForce: "gtc" | "ioc" | "fok";
-        /** @enum {integer} */
+        /**
+         * @description The leverages an order may use.
+         * @enum {integer}
+         */
         Leverage: 1 | 2 | 3 | 5 | 10 | 20 | 50 | 75 | 100;
+        /** @description An order of a paper trading account. */
         Order: {
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description The order's id.
+             */
             id: string;
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description The account the order belongs to.
+             */
             account_id: string;
             market: components["schemas"]["MarketId"];
             side: components["schemas"]["OrderSide"];
@@ -1097,6 +1292,7 @@ export interface components {
              * @enum {string}
              */
             role: "order" | "stop_loss" | "take_profit" | "liquidation";
+            /** @description Size in the market's base currency. */
             quantity: number;
             /** @description Limit price. */
             price: number | null;
@@ -1107,24 +1303,36 @@ export interface components {
             /** @description Price at which a trailing stop starts trailing. */
             activation_price: number | null;
             time_in_force: components["schemas"]["TimeInForce"];
+            /** @description The order only rests on the book; it is refused when it would fill at once. */
             post_only: boolean;
+            /** @description The order may only reduce or close a position, never open or grow one. */
             reduce_only: boolean;
+            /** @description The leverage the order uses. */
             leverage: number;
             /**
              * @description Orders with the same group are cancelled together: the two
              *     orders of an `oco`, or a position's stop loss and take profit.
              */
             group_id: string | null;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description When the order was placed.
+             */
             created_at: string;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description When the order last changed.
+             */
             updated_at: string;
         };
         /** @description See `placeOrder` for the fields each type needs. */
         OrderCreate: {
             market: components["schemas"]["MarketId"];
             side: components["schemas"]["OrderSide"];
-            /** @enum {string} */
+            /**
+             * @description The order type; an `oco` places a `limit` and a `stop` order that cancel each other.
+             * @enum {string}
+             */
             type: "market" | "limit" | "stop" | "stop_limit" | "oco" | "trailing_stop";
             /** @description In the market's base currency; a whole multiple of `lot_size`, at least `min_quantity`. */
             quantity: number;
@@ -1143,37 +1351,59 @@ export interface components {
              * @default false
              */
             post_only?: boolean;
-            /** @default false */
+            /**
+             * @description Only reduce or close a position, never open or grow one.
+             * @default false
+             */
             reduce_only?: boolean;
             /** @description Up to the account's `max_leverage`. Default 1. */
             leverage?: components["schemas"]["Leverage"];
         };
+        /** @description The changes to a working order; at least one field, each only for the types that have it. */
         OrderUpdate: {
+            /** @description New limit price. */
             price?: number;
+            /** @description New trigger price. */
             stop_price?: number;
+            /** @description New activation price of a trailing stop. */
             activation_price?: number;
         };
+        /** @description The orders a placement created. */
         OrderPlacement: {
             /** @description The new order; for an `oco` its limit order, then its stop order. */
             orders: components["schemas"]["Order"][];
         };
+        /** @description A page of orders. */
         OrderPage: {
+            /** @description The orders of this page. */
             data: components["schemas"]["Order"][];
             next_cursor: components["schemas"]["NextCursor"];
         };
+        /** @description The orders a cancel cancelled. */
         CancelledOrders: {
             /** @description The cancelled order first, then the other orders of its group that were cancelled with it. */
             orders: components["schemas"]["Order"][];
         };
+        /** @description One fill of an order. */
         Fill: {
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description The fill's id.
+             */
             id: string;
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description The order that filled.
+             */
             order_id: string;
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description The account of the order.
+             */
             account_id: string;
             market: components["schemas"]["MarketId"];
             side: components["schemas"]["OrderSide"];
+            /** @description The price the order filled at, in the account's currency. */
             price: number;
             /** @description The order's whole quantity; orders fill in one fill. */
             quantity: number;
@@ -1181,11 +1411,17 @@ export interface components {
             commission: number;
             /** @description Profit or loss this fill realized by reducing or closing a position; 0 for a fill that only opened or grew one. */
             realized_pnl: number;
+            /** @description The leverage of the order. */
             leverage: number;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description When the order filled.
+             */
             created_at: string;
         };
+        /** @description A page of fills. */
         FillPage: {
+            /** @description The fills of this page. */
             data: components["schemas"]["Fill"][];
             next_cursor: components["schemas"]["NextCursor"];
         };
@@ -2773,7 +3009,7 @@ export interface operations {
             query?: {
                 /** @description Only fills in this market. */
                 market?: components["schemas"]["MarketId"];
-                /** @description Only fills with a realized profit or loss. */
+                /** @description Only the fills that reduced or closed a position, whatever they realized. */
                 realized?: boolean;
                 /** @description Items per page. */
                 limit?: components["parameters"]["Limit"];
