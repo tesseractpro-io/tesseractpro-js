@@ -36,6 +36,26 @@ export type DrawingCreate = Schemas['DrawingCreate'];
 export type DrawingUpdate = Schemas['DrawingUpdate'];
 export type DrawingPage = Schemas['DrawingPage'];
 export type RealtimeToken = Schemas['RealtimeToken'];
+export type TradingAccount = Schemas['TradingAccount'];
+export type TradingAccountCreate = Schemas['TradingAccountCreate'];
+export type TradingAccountList = Schemas['TradingAccountList'];
+export type TradingBalance = Schemas['TradingBalance'];
+export type Position = Schemas['Position'];
+export type PositionExit = Schemas['PositionExit'];
+export type PositionList = Schemas['PositionList'];
+export type PositionUpdate = Schemas['PositionUpdate'];
+export type OrderSide = Schemas['OrderSide'];
+export type TimeInForce = Schemas['TimeInForce'];
+export type Leverage = Schemas['Leverage'];
+export type Order = Schemas['Order'];
+export type OrderCreate = Schemas['OrderCreate'];
+export type OrderUpdate = Schemas['OrderUpdate'];
+export type OrderPlacement = Schemas['OrderPlacement'];
+export type OrderPage = Schemas['OrderPage'];
+export type CancelledOrders = Schemas['CancelledOrders'];
+export type Fill = Schemas['Fill'];
+export type FillPage = Schemas['FillPage'];
+export type OrderRejectReason = Schemas['OrderRejectReason'];
 
 type Query<Op extends keyof operations> = NonNullable<operations[Op]['parameters']['query']>;
 
@@ -44,6 +64,8 @@ export type ListCandlesParams = Query<'listCandles'>;
 export type ListTradesParams = Query<'listTrades'>;
 export type ListLayoutsParams = Query<'listLayouts'>;
 export type ListDrawingsParams = Query<'listDrawings'>;
+export type ListOrdersParams = Query<'listOrders'>;
+export type ListFillsParams = Query<'listFills'>;
 
 /** A resource read with its `ETag`, the version `If-Match` refers to. */
 export type WithETag<T> = T & {
@@ -56,7 +78,21 @@ export type CandleEvent = Events.CandleEnvelope;
 export type TradesEvent = Events.TradesEnvelope;
 export type LayoutEvent = Events.LayoutEnvelope | Events.LayoutDeletedEnvelope;
 export type DrawingEvent = Events.DrawingEnvelope | Events.DrawingDeletedEnvelope | Events.DrawingsClearedEnvelope;
-export type RealtimeEvent = QuoteEvent | CandleEvent | TradesEvent | LayoutEvent | DrawingEvent;
+export type OrderEvent = Events.OrderEnvelope;
+export type FillEvent = Events.FillEnvelope;
+export type PositionEvent = Events.PositionsEnvelope | Events.PositionClosedEnvelope | Events.MarginWarningEnvelope;
+export type TradingAccountEvent =
+  Events.BalanceEnvelope | Events.TradingAccountEnvelope | Events.TradingAccountDeletedEnvelope;
+export type RealtimeEvent =
+  | QuoteEvent
+  | CandleEvent
+  | TradesEvent
+  | LayoutEvent
+  | DrawingEvent
+  | OrderEvent
+  | FillEvent
+  | PositionEvent
+  | TradingAccountEvent;
 export type EventOrigin = Events.Origin;
 
 export type { components, Events, operations };

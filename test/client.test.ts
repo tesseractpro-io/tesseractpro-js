@@ -6,6 +6,7 @@ import {
   ConflictError,
   ConnectionError,
   NotFoundError,
+  OrderRejectedError,
   PermissionError,
   PlanRequiredError,
   PreconditionFailedError,
@@ -14,6 +15,9 @@ import {
   TesseractPro,
   TesseractProError,
   TimeoutError,
+  TradingAccountDisabledError,
+  TradingDisabledError,
+  TradingSuspendedError,
   ValidationError,
 } from '../src/index.js';
 import { backoffDelay, retryDelay } from '../src/retry.js';
@@ -22,6 +26,8 @@ import { fixture } from './support/spec.js';
 
 const LAYOUT = '3f6c1d2e-8a4b-4c3d-9e1f-2a3b4c5d6e7f';
 const DRAWING = '0c4d2a1b-6e8f-4a0b-9c1d-2e3f4a5b6c7d';
+const ACCOUNT = '8a3e5c1f-2b4d-4e6f-9a1b-3c5d7e9f0a2b';
+const ORDER = '4f2a9c7e-1b3d-4e5f-8a6b-7c9d0e1f2a3b';
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 let mock: MockServer;
@@ -121,6 +127,39 @@ describe('errors', () => {
       constructor: PreconditionFailedError,
       etag: '"v2"',
     });
+  });
+
+  it('carries the reason of a rejected order', async () => {
+    mock.enqueue('placeOrder', mock.problem(422, 'order-rejected', { reason: 'limit-would-fill' }));
+    const error = await tp.trading.orders.place(ACCOUNT, fixture('OrderCreate')).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(OrderRejectedError);
+    expect(error).toBeInstanceOf(ValidationError);
+    expect(error).toMatchObject({ status: 422, code: 'order-rejected', reason: 'limit-would-fill' });
+  });
+
+  it('keeps validation-failed on a trading write a plain ValidationError', async () => {
+    const errors = [{ field: 'price', message: 'required for limit orders' }];
+    mock.enqueue('placeOrder', mock.problem(422, 'validation-failed', { errors }));
+    const error = await tp.trading.orders.place(ACCOUNT, fixture('OrderCreate')).catch((e: unknown) => e);
+    expect(error).not.toBeInstanceOf(OrderRejectedError);
+    expect(error).toMatchObject({ constructor: ValidationError, errors });
+  });
+
+  it('maps the trading problem codes to their classes', async () => {
+    mock.enqueue(
+      'modifyOrder',
+      mock.problem(403, 'trading-suspended'),
+      mock.problem(403, 'trading-account-disabled'),
+      mock.problem(503, 'trading-disabled'),
+    );
+    const modify = () => tp.trading.orders.modify(ACCOUNT, ORDER, { price: 100500 }, { maxRetries: 0 });
+    await expect(modify()).rejects.toMatchObject({ constructor: TradingSuspendedError, status: 403 });
+    const disabled = await modify().catch((e: unknown) => e);
+    expect(disabled).toBeInstanceOf(TradingAccountDisabledError);
+    expect(disabled).toBeInstanceOf(PermissionError);
+    const off = await modify().catch((e: unknown) => e);
+    expect(off).toBeInstanceOf(TradingDisabledError);
+    expect(off).toBeInstanceOf(ServerError);
   });
 
   it('maps an idempotency conflict', async () => {
@@ -259,6 +298,27 @@ describe('idempotency', () => {
   it('uses the caller’s key', async () => {
     await tp.drawings.create(LAYOUT, fixture('DrawingCreate'), { idempotencyKey: 'order-42' });
     expect(mock.requests[0]?.headers['idempotency-key']).toBe('order-42');
+  });
+
+  it('sends a key on every trading POST and reuses it when an order is retried', async () => {
+    mock.enqueue('placeOrder', mock.problem(503, 'unavailable', {}, { 'Retry-After': '0' }));
+    await tp.trading.accounts.create({ name: 'Breakout plan', market_type: 'futures' });
+    await tp.trading.accounts.reset(ACCOUNT);
+    await tp.trading.orders.place(ACCOUNT, fixture('OrderCreate'));
+    await tp.trading.positions.close(ACCOUNT, 'btcusdt', { idempotencyKey: 'close-btc-1' });
+    const keys = mock.requests.map((r) => [r.operationId, r.headers['idempotency-key']]);
+    expect(keys.map(([op]) => op)).toEqual([
+      'createTradingAccount',
+      'resetTradingAccount',
+      'placeOrder',
+      'placeOrder',
+      'closePosition',
+    ]);
+    expect(keys[0]?.[1]).toMatch(UUID_V4);
+    expect(keys[1]?.[1]).toMatch(UUID_V4);
+    expect(keys[2]?.[1]).toMatch(UUID_V4);
+    expect(keys[3]?.[1]).toBe(keys[2]?.[1]);
+    expect(keys[4]?.[1]).toBe('close-btc-1');
   });
 
   it('sends no key on other methods', async () => {

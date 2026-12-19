@@ -12,13 +12,14 @@ export type Version = 1
 export interface Origin {
 /**
  * Where the change was made: the app, a request with an API key, or
- * the live console of the API documentation. New values may appear
- * within v1.
+ * the live console of the API documentation; `system` for changes
+ * Tesseract Pro makes itself (a paper trading account liquidated,
+ * disabled or enabled). New values may appear within v1.
  * 
  */
-source: ("app" | "api" | "console")
+source: ("app" | "api" | "console" | "system")
 /**
- * The API key that made the change; `null` for the app and the console.
+ * The API key that made the change; `null` when no API key made it.
  */
 key_id: (string | null)
 }
@@ -90,5 +91,96 @@ layout_id: string
 market: Schemas['MarketId']
 timeframe: (Schemas['Timeframe'] | null)
 deleted_count: number
+})
+}
+export interface TradingEventBase {
+occurred_at: string
+}
+export interface OrderEnvelope {
+type: "order.updated"
+v: Version
+data: (TradingEventBase & {
+order: Schemas['Order']
+})
+}
+export interface FillEnvelope {
+type: "fill"
+v: Version
+data: (TradingEventBase & {
+fill: Schemas['Fill']
+})
+}
+export interface PositionsEnvelope {
+type: "positions"
+v: Version
+data: (TradingEventBase & {
+account_id: string
+/**
+ * Every open position of the account; empty when none is left.
+ */
+positions: Schemas['Position'][]
+})
+}
+export interface PositionClosedEnvelope {
+type: "position.closed"
+v: Version
+data: (TradingEventBase & {
+account_id: string
+market: Schemas['MarketId']
+side: ("long" | "short")
+quantity: number
+entry_price: number
+exit_price: number
+realized_pnl: number
+leverage: number
+/**
+ * `manual`: closed by an order of the owner (the app, the API, a
+ * close); `stop_loss` and `take_profit`: by the position's own
+ * order; `liquidation`: liquidated by Tesseract Pro.
+ * 
+ */
+reason: ("manual" | "stop_loss" | "take_profit" | "liquidation")
+/**
+ * The closing fill.
+ */
+fill_id: string
+})
+}
+export interface MarginWarningEnvelope {
+type: "margin.warning"
+v: Version
+data: (TradingEventBase & {
+account_id: string
+market: Schemas['MarketId']
+side: ("long" | "short")
+/**
+ * Effective margin over initial margin. The warning comes at
+ * 0.625 and repeats while the position stays close; the
+ * position is liquidated at 0.5.
+ * 
+ */
+margin_ratio: number
+liquidation_price: number
+})
+}
+export interface BalanceEnvelope {
+type: "balance"
+v: Version
+data: (TradingEventBase & {
+balance: Schemas['TradingBalance']
+})
+}
+export interface TradingAccountEnvelope {
+type: ("trading_account.created" | "trading_account.updated")
+v: Version
+data: (AccountEventBase & {
+account: Schemas['TradingAccount']
+})
+}
+export interface TradingAccountDeletedEnvelope {
+type: "trading_account.deleted"
+v: Version
+data: (AccountEventBase & {
+account_id: string
 })
 }

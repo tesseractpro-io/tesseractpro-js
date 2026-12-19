@@ -286,6 +286,289 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/trading/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Paper trading accounts
+         * @description The caller's paper trading accounts, newest first.
+         */
+        get: operations["listTradingAccounts"];
+        put?: never;
+        /**
+         * Create a paper trading account
+         * @description A new paper account with play money. A `spot` account trades at 1x;
+         *     a `futures` account trades with leverage up to 100x, long or short,
+         *     with margin and liquidation. `Idempotency-Key` is required.
+         */
+        post: operations["createTradingAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trading/accounts/{account_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One paper trading account */
+        get: operations["getTradingAccount"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a paper trading account
+         * @description Removes the account with all its orders, positions and history.
+         *     Cannot be undone.
+         */
+        delete: operations["deleteTradingAccount"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trading/accounts/{account_id}/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a paper trading account over
+         * @description Closes the open positions, cancels the orders, clears the history and
+         *     restores the initial balance; a liquidated account becomes active
+         *     again. Cannot be undone. `Idempotency-Key` is required.
+         */
+        post: operations["resetTradingAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trading/accounts/{account_id}/balance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The balance of a paper trading account */
+        get: operations["getTradingBalance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trading/accounts/{account_id}/positions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open positions of a paper trading account
+         * @description At most one position per market, ordered by market.
+         */
+        get: operations["listPositions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trading/accounts/{account_id}/positions/{market}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The open position in one market */
+        get: operations["getPosition"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Set a position's stop loss and take profit
+         * @description Sets, moves or removes the stop loss and the take profit. Each one is
+         *     an order for the whole position (`role` `stop_loss`, a stop order;
+         *     `take_profit`, a limit order); with both set they form one group, so
+         *     when one fills or is cancelled the other is cancelled too. A field
+         *     left out keeps its order; `null` removes it. Prices must be on the
+         *     market's tick, and a stop loss the market has already passed is
+         *     refused (`stop-would-trigger`).
+         */
+        patch: operations["updatePosition"];
+        trace?: never;
+    };
+    "/trading/accounts/{account_id}/positions/{market}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close a position at the market price
+         * @description Places a reduce-only market order for the whole position. It can
+         *     only close: when the position is already gone (closed in the app, by
+         *     its stop loss or take profit, or by an earlier request) the answer is
+         *     `404` and nothing opens on the other side. To close part of a
+         *     position, place an order on the other side with `reduce_only` and a
+         *     smaller quantity. `Idempotency-Key` is required.
+         */
+        post: operations["closePosition"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trading/accounts/{account_id}/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open orders or order history
+         * @description `state=open` (the default): orders waiting for their price, oldest
+         *     first, including the orders of positions' stop losses and take
+         *     profits. `state=closed`: the order history, every order that is
+         *     filled, cancelled, rejected or expired, most recently changed first.
+         */
+        get: operations["listOrders"];
+        put?: never;
+        /**
+         * Place an order
+         * @description Places a paper order on the account. The fields each type needs:
+         *
+         *     | `type` | Fills | Needs |
+         *     |---|---|---|
+         *     | `market` | at once, at the live price | — |
+         *     | `limit` | at `price` or better | `price` |
+         *     | `stop` | at the market once the price reaches `stop_price` | `stop_price` |
+         *     | `stop_limit` | a limit order at `price` is placed once the price reaches `stop_price` | `price`, `stop_price` |
+         *     | `oco` | a limit order at `price` and a stop order at `stop_price`; when one fills or is cancelled, the other is cancelled | `price`, `stop_price` |
+         *     | `trailing_stop` | a stop that follows the best price at `trail_amount` and fills at the market when the price turns by it; it starts trailing once the market reaches `activation_price`, or at once without one | `trail_amount` |
+         *
+         *     - `time_in_force` `ioc` and `fok` and `post_only` apply to `limit`
+         *       orders only, and only one of them. With `ioc` or `fok` the order
+         *       fills at once at `price` or better, or is cancelled; it never
+         *       rests. With `post_only` it only rests: one that would fill at once
+         *       is refused.
+         *     - Every order fills completely, in one fill: there are no partial
+         *       fills.
+         *     - `quantity` is in the market's base currency, a whole multiple of
+         *       the market's `lot_size` and at least its `min_quantity`. Prices
+         *       and `trail_amount` are whole multiples of the market's tick,
+         *       `10^-precision`. Off-grid values are refused, never rounded.
+         *     - A buy limit at or above the market, a sell limit at or below it, or
+         *       a stop the market has already passed, is refused: it would fill or
+         *       trigger at once.
+         *     - `leverage` is one of 1, 2, 3, 5, 10, 20, 50, 75 and 100, up to
+         *       the account's `max_leverage` (1 on spot accounts). The order
+         *       reserves `quantity × price / leverage` of margin from `available`
+         *       until it fills or is cancelled.
+         *     - An order on the other side of an open position reduces it first;
+         *       only the part beyond the position needs margin. `reduce_only`
+         *       refuses an order that would open or grow a position.
+         *     - While the market is closed, `market` orders and `ioc` and `fok`
+         *       orders are refused (`market-closed`); the resting types are
+         *       accepted and fill once it opens.
+         *
+         *     `Idempotency-Key` is required. A rejection is a `422` with code
+         *     `order-rejected` and its `reason`. The answer holds the new order,
+         *     or for `oco` both orders, the limit order first.
+         */
+        post: operations["placeOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trading/accounts/{account_id}/orders/{order_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One order */
+        get: operations["getOrder"];
+        put?: never;
+        post?: never;
+        /**
+         * Cancel an open order
+         * @description Cancels the order and releases its reserved margin. The other orders
+         *     of its group go with it: the other order of an `oco`, or a
+         *     position's take profit when its stop loss is cancelled and the other
+         *     way round. Cancelling an order that is already cancelled answers
+         *     with it again, so a retry is safe; an order that filled, was
+         *     rejected or expired is refused (`order-not-live`).
+         */
+        delete: operations["cancelOrder"];
+        options?: never;
+        head?: never;
+        /**
+         * Move an open order
+         * @description Moves an open order to new prices, as dragging its line on the chart
+         *     does: `price` (limit and stop limit orders, and the limit order of
+         *     an `oco`), `stop_price` (stop and stop limit orders, and the stop
+         *     order of an `oco`), `activation_price` (trailing stops that have not
+         *     started trailing). The quantity, side and type cannot change; cancel
+         *     and place a new order for that. A new `price` re-reserves the
+         *     order's margin at that price. The checks of `placeOrder` apply: a
+         *     move that would make the order fill or trigger at once is refused.
+         */
+        patch: operations["modifyOrder"];
+        trace?: never;
+    };
+    "/trading/accounts/{account_id}/fills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Fills of a paper trading account
+         * @description Every fill, newest first. With `realized=true` only the fills that
+         *     realized a profit or loss: the closing trades the trade journal
+         *     lists, one per close (a position closed in three parts has three).
+         */
+        get: operations["listFills"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -333,19 +616,21 @@ export interface components {
              *     ends on its own; absent when it lasts until Tesseract Pro lifts it.
              */
             blocked_until?: string;
+            /** @description With `order-rejected`, why the order was refused. */
+            reason?: components["schemas"]["OrderRejectReason"];
         };
         /**
          * @description Stable error code. New codes may be added within v1.
          * @enum {string}
          */
-        ProblemCode: "invalid-request" | "unauthenticated" | "invalid-api-key" | "api-key-expired" | "plan-required" | "insufficient-scope" | "api-key-blocked" | "api-access-suspended" | "account-blocked" | "not-found" | "trades-not-recorded" | "idempotency-in-progress" | "precondition-failed" | "validation-failed" | "unsupported-timeframe" | "idempotency-key-reused" | "rate-limited" | "internal" | "unavailable";
+        ProblemCode: "invalid-request" | "unauthenticated" | "invalid-api-key" | "api-key-expired" | "plan-required" | "insufficient-scope" | "api-key-blocked" | "api-access-suspended" | "account-blocked" | "not-found" | "trades-not-recorded" | "idempotency-in-progress" | "precondition-failed" | "validation-failed" | "unsupported-timeframe" | "idempotency-key-reused" | "rate-limited" | "internal" | "unavailable" | "order-rejected" | "idempotency-key-required" | "trading-suspended" | "trading-account-disabled" | "trading-disabled";
         FieldError: {
             /** @description JSON path of the field (`points`, `points[1].price`, `constants.width`). */
             field: string;
             message: string;
         };
         /** @enum {string} */
-        Scope: "market:read" | "layouts:read" | "layouts:write" | "drawings:read" | "drawings:write";
+        Scope: "market:read" | "layouts:read" | "layouts:write" | "drawings:read" | "drawings:write" | "trading:read" | "trading:write";
         /**
          * @description Integer multiple and unit; see Conventions.
          * @example 1m
@@ -408,6 +693,12 @@ export interface components {
             market_subscriptions: number;
             /** @description Concurrent market channel subscriptions of one connection. */
             market_subscriptions_per_connection: number;
+            /**
+             * @description Trading writes per minute, per key; present for keys with
+             *     `trading:write`. They also count as writes. All of the account's
+             *     keys together get twice this.
+             */
+            orders_per_minute?: number;
         };
         Market: {
             id: components["schemas"]["MarketId"];
@@ -655,6 +946,271 @@ export interface components {
              */
             channels: string[];
         };
+        TradingAccount: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /**
+             * @description Where orders go. `paper`, play money at live prices, is the only one. An open set.
+             * @enum {string}
+             */
+            broker: "paper";
+            /**
+             * @description `spot` trades at 1x; `futures` with leverage up to `max_leverage`, long or short, with margin and liquidation.
+             * @enum {string}
+             */
+            market_type: "spot" | "futures";
+            /**
+             * @description Currency of the balance and of profit and loss.
+             * @example USDT
+             */
+            currency: string;
+            /** @description The balance the account started with, and returns to on a reset. */
+            initial_balance: number;
+            /** @description Highest leverage an order may use; 1 on spot accounts. */
+            max_leverage: number;
+            /**
+             * @description `liquidated` when the account has no money and no positions left;
+             *     orders are refused (`account-liquidated`) until it is reset.
+             * @enum {string}
+             */
+            status: "active" | "liquidated";
+            /**
+             * @description Tesseract Pro disabled trading on this account: orders cannot be
+             *     placed, moved or closed (`trading-account-disabled`), but they can
+             *     be cancelled.
+             */
+            disabled: boolean;
+            /** Format: date-time */
+            created_at: string;
+        };
+        TradingAccountCreate: {
+            name: string;
+            /** @enum {string} */
+            market_type: "spot" | "futures";
+            /**
+             * @description Starting balance in USDT.
+             * @default 100000
+             */
+            initial_balance?: number;
+        };
+        TradingAccountList: {
+            data: components["schemas"]["TradingAccount"][];
+        };
+        TradingBalance: {
+            /** Format: uuid */
+            account_id: string;
+            /** @example USDT */
+            currency: string;
+            /** @description Money free for new orders. Below zero when open losses exceed it. */
+            available: number;
+            /** @description Margin held by open positions and reserved by resting orders. */
+            locked: number;
+            /** @description Equity, `available + locked` plus the open profit or loss of the positions. */
+            total: number;
+        };
+        PositionExit: {
+            price: number;
+            /**
+             * Format: uuid
+             * @description The order that closes the position at this price (listed with the open orders).
+             */
+            order_id: string;
+        };
+        Position: {
+            /** Format: uuid */
+            account_id: string;
+            market: components["schemas"]["MarketId"];
+            /** @enum {string} */
+            side: "long" | "short";
+            /** @description Size in the market's base currency. */
+            quantity: number;
+            /** @description Average price of the fills that opened and grew the position. */
+            entry_price: number;
+            /** @description The live price the profit or loss is calculated with. */
+            mark_price: number;
+            leverage: number;
+            /**
+             * @description The position's own (isolated) margin, its initial margin. Its
+             *     effective margin is `margin_used + unrealized_pnl`; a margin
+             *     warning comes when that falls to 62.5% of `margin_used`, and the
+             *     position is liquidated at 50%.
+             */
+            margin_used: number;
+            /** @description The mark price at which the position is liquidated. */
+            liquidation_price: number;
+            /** @description Open profit or loss at `mark_price`. */
+            unrealized_pnl: number;
+            /** @description Profit or loss already realized by reducing the position. */
+            realized_pnl: number;
+            stop_loss: components["schemas"]["PositionExit"] | null;
+            take_profit: components["schemas"]["PositionExit"] | null;
+            /** Format: date-time */
+            opened_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        PositionList: {
+            data: components["schemas"]["Position"][];
+        };
+        PositionUpdate: {
+            /** @description The stop loss price; `null` removes the stop loss. */
+            stop_loss_price?: number | null;
+            /** @description The take profit price; `null` removes the take profit. */
+            take_profit_price?: number | null;
+        };
+        /** @enum {string} */
+        OrderSide: "buy" | "sell";
+        /**
+         * @description `gtc` (good till cancelled) rests until it fills or is cancelled.
+         *     `ioc` (immediate or cancel) and `fok` (fill or kill) fill at once or
+         *     are cancelled; as every order fills completely in one fill, the two
+         *     behave the same.
+         * @enum {string}
+         */
+        TimeInForce: "gtc" | "ioc" | "fok";
+        /** @enum {integer} */
+        Leverage: 1 | 2 | 3 | 5 | 10 | 20 | 50 | 75 | 100;
+        Order: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            account_id: string;
+            market: components["schemas"]["MarketId"];
+            side: components["schemas"]["OrderSide"];
+            /**
+             * @description The order's type. An `oco` placement becomes a `limit` and a `stop` order with the same `group_id`.
+             * @enum {string}
+             */
+            type: "market" | "limit" | "stop" | "stop_limit" | "trailing_stop";
+            /**
+             * @description `pending` and `open` orders are working (open orders); `filled`,
+             *     `cancelled`, `rejected` and `expired` are final (order history).
+             *     An `ioc` or `fok` order that cannot fill at once ends `cancelled`.
+             * @enum {string}
+             */
+            status: "pending" | "open" | "filled" | "cancelled" | "rejected" | "expired";
+            /**
+             * @description `order`: placed by its owner. `stop_loss` and `take_profit`: a
+             *     position's stop loss or take profit (`updatePosition`).
+             *     `liquidation`: placed by Tesseract Pro to liquidate a position.
+             * @enum {string}
+             */
+            role: "order" | "stop_loss" | "take_profit" | "liquidation";
+            quantity: number;
+            /** @description Limit price. */
+            price: number | null;
+            /** @description Trigger price of a stop or stop limit order. */
+            stop_price: number | null;
+            /** @description Trailing distance of a trailing stop, in price. */
+            trail_amount: number | null;
+            /** @description Price at which a trailing stop starts trailing. */
+            activation_price: number | null;
+            time_in_force: components["schemas"]["TimeInForce"];
+            post_only: boolean;
+            reduce_only: boolean;
+            leverage: number;
+            /**
+             * @description Orders with the same group are cancelled together: the two
+             *     orders of an `oco`, or a position's stop loss and take profit.
+             */
+            group_id: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        /** @description See `placeOrder` for the fields each type needs. */
+        OrderCreate: {
+            market: components["schemas"]["MarketId"];
+            side: components["schemas"]["OrderSide"];
+            /** @enum {string} */
+            type: "market" | "limit" | "stop" | "stop_limit" | "oco" | "trailing_stop";
+            /** @description In the market's base currency; a whole multiple of `lot_size`, at least `min_quantity`. */
+            quantity: number;
+            /** @description Limit price (`limit`, `stop_limit`, `oco`). */
+            price?: number;
+            /** @description Trigger price (`stop`, `stop_limit`, `oco`). */
+            stop_price?: number;
+            /** @description Trailing distance in price (`trailing_stop`). */
+            trail_amount?: number;
+            /** @description Price at which a `trailing_stop` starts trailing; without it, at once. */
+            activation_price?: number;
+            /** @description `ioc` and `fok` with `limit` orders only. Default `gtc`. */
+            time_in_force?: components["schemas"]["TimeInForce"];
+            /**
+             * @description With `limit` orders only, and not with `ioc` or `fok`.
+             * @default false
+             */
+            post_only?: boolean;
+            /** @default false */
+            reduce_only?: boolean;
+            /** @description Up to the account's `max_leverage`. Default 1. */
+            leverage?: components["schemas"]["Leverage"];
+        };
+        OrderUpdate: {
+            price?: number;
+            stop_price?: number;
+            activation_price?: number;
+        };
+        OrderPlacement: {
+            /** @description The new order; for an `oco` its limit order, then its stop order. */
+            orders: components["schemas"]["Order"][];
+        };
+        OrderPage: {
+            data: components["schemas"]["Order"][];
+            next_cursor: components["schemas"]["NextCursor"];
+        };
+        CancelledOrders: {
+            /** @description The cancelled order first, then the other orders of its group that were cancelled with it. */
+            orders: components["schemas"]["Order"][];
+        };
+        Fill: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            order_id: string;
+            /** Format: uuid */
+            account_id: string;
+            market: components["schemas"]["MarketId"];
+            side: components["schemas"]["OrderSide"];
+            price: number;
+            /** @description The order's whole quantity; orders fill in one fill. */
+            quantity: number;
+            /** @description Fee charged; paper accounts charge none. */
+            commission: number;
+            /** @description Profit or loss this fill realized by reducing or closing a position; 0 for a fill that only opened or grew one. */
+            realized_pnl: number;
+            leverage: number;
+            /** Format: date-time */
+            created_at: string;
+        };
+        FillPage: {
+            data: components["schemas"]["Fill"][];
+            next_cursor: components["schemas"]["NextCursor"];
+        };
+        /**
+         * @description Why an order or a change to it was refused. New reasons may be added
+         *     within v1.
+         *
+         *     | Reason | Meaning |
+         *     |---|---|
+         *     | `market-closed` | a `market`, `ioc` or `fok` order, or a close, while the market is closed |
+         *     | `insufficient-margin` | `available` does not cover the margin the order needs |
+         *     | `limit-would-fill` | a buy limit at or above the market, or a sell limit at or below it |
+         *     | `stop-would-trigger` | a stop the market has already passed |
+         *     | `post-only-would-fill` | a `post_only` order that would fill at once |
+         *     | `price-not-on-tick` | a price or `trail_amount` that is not a whole multiple of the market's tick |
+         *     | `quantity-not-on-lot` | a quantity that is not a whole multiple of the market's `lot_size` |
+         *     | `quantity-below-min` | a quantity below the market's `min_quantity` |
+         *     | `reduce-only-would-increase` | a `reduce_only` order that would open or grow a position |
+         *     | `oco-invalid-prices` | an `oco` whose limit and stop are not on either side of the market |
+         *     | `invalid-leverage` | leverage above the account's `max_leverage` |
+         *     | `account-liquidated` | the account is liquidated; reset it to trade again |
+         *     | `order-not-live` | the order already filled, was rejected or expired |
+         * @enum {string}
+         */
+        OrderRejectReason: "market-closed" | "insufficient-margin" | "limit-would-fill" | "stop-would-trigger" | "post-only-would-fill" | "price-not-on-tick" | "quantity-not-on-lot" | "quantity-below-min" | "reduce-only-would-increase" | "oco-invalid-prices" | "invalid-leverage" | "account-liquidated" | "order-not-live";
     };
     responses: {
         /** @description The request is malformed (unparseable JSON, a bad query parameter, an unknown or expired cursor). Code `invalid-request`. */
@@ -794,6 +1350,75 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /**
+         * @description The request is malformed (`invalid-request`), or a trading write
+         *     without `Idempotency-Key` (`idempotency-key-required`).
+         */
+        TradingBadRequest: {
+            headers: {
+                "Request-Id": components["headers"]["Request-Id"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description The key may not trade here. The codes of every `403`, plus
+         *     `trading-suspended` (Tesseract Pro suspended trading for this key)
+         *     and `trading-account-disabled` (Tesseract Pro disabled trading on
+         *     this account: orders cannot be placed, moved or closed, but they can
+         *     be cancelled).
+         */
+        TradingForbidden: {
+            headers: {
+                "Request-Id": components["headers"]["Request-Id"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description The order, or the change to it, is refused: `order-rejected` with
+         *     the problem's `reason`. Also `validation-failed` (`errors` lists each
+         *     field) and `idempotency-key-reused`.
+         */
+        OrderRejected: {
+            headers: {
+                "Request-Id": components["headers"]["Request-Id"];
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "type": "https://api.tesseractpro.io/problems/order-rejected",
+                 *       "title": "The order is rejected",
+                 *       "status": 422,
+                 *       "detail": "A buy limit at or above the market would fill at once; use a market order to trade now.",
+                 *       "instance": "/v1/trading/accounts/8a3e5c1f-2b4d-4e6f-9a1b-3c5d7e9f0a2b/orders",
+                 *       "code": "order-rejected",
+                 *       "request_id": "req_01JFX3K9W8Y7Z6",
+                 *       "reason": "limit-would-fill"
+                 *     }
+                 */
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description Trading is switched off for maintenance (`trading-disabled`), or a
+         *     dependency is unavailable (`unavailable`); retry later.
+         */
+        TradingUnavailable: {
+            headers: {
+                "Request-Id": components["headers"]["Request-Id"];
+                "Retry-After": components["headers"]["Retry-After"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
     };
     parameters: {
         /** @description Market identifier, as listed by `GET /markets`. */
@@ -810,6 +1435,15 @@ export interface components {
         IdempotencyKey: string;
         /** @description The `ETag` the change is based on; a stale tag is a `412`. */
         IfMatch: string;
+        /**
+         * @description Required on trading writes: a retried request with the same key
+         *     returns the first answer instead of trading twice; see Writes.
+         *     Without it the request is refused (`idempotency-key-required`).
+         */
+        RequiredIdempotencyKey: string;
+        /** @description A paper trading account of the caller (`TradingAccount.id`). */
+        AccountId: string;
+        OrderId: string;
     };
     requestBodies: never;
     headers: {
@@ -1512,6 +2146,667 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             402: components["responses"]["PlanRequired"];
             403: components["responses"]["Forbidden"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listTradingAccounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The accounts. */
+            200: {
+                headers: {
+                    "Request-Id": components["headers"]["Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradingAccountList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            402: components["responses"]["PlanRequired"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    createTradingAccount: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Required on trading writes: a retried request with the same key
+                 *     returns the first answer instead of trading twice; see Writes.
+                 *     Without it the request is refused (`idempotency-key-required`).
+                 */
+                "Idempotency-Key": components["parameters"]["RequiredIdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "name": "Breakout plan",
+                 *       "market_type": "futures",
+                 *       "initial_balance": 100000
+                 *     }
+                 */
+                "application/json": components["schemas"]["TradingAccountCreate"];
+            };
+        };
+        responses: {
+            /** @description The new account. */
+            201: {
+                headers: {
+                    "Request-Id": components["headers"]["Request-Id"];
+                    Location: components["headers"]["Location"];
+                    "Idempotent-Replayed": components["headers"]["Idempotent-Replayed"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradingAccount"];
+                };
+            };
+            400: components["responses"]["TradingBadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            402: components["responses"]["PlanRequired"];
+            403: components["responses"]["TradingForbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["OrderRejected"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["TradingUnavailable"];
+        };
+    };
+    getTradingAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A paper trading account of the caller (`TradingAccount.id`). */
+                account_id: components["parameters"]["AccountId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The account. */
+            200: {
+                headers: {
+                    "Request-Id": components["headers"]["Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradingAccount"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            402: components["responses"]["PlanRequired"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    deleteTradingAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A paper trading account of the caller (`TradingAccount.id`). */
+                account_id: components["parameters"]["AccountId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    "Request-Id": components["headers"]["Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            402: components["responses"]["PlanRequired"];
+            403: components["responses"]["TradingForbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["TradingUnavailable"];
+        };
+    };
+    resetTradingAccount: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Required on trading writes: a retried request with the same key
+                 *     returns the first answer instead of trading twice; see Writes.
+                 *     Without it the request is refused (`idempotency-key-required`).
+                 */
+                "Idempotency-Key": components["parameters"]["RequiredIdempotencyKey"];
+            };
+            path: {
+                /** @description A paper trading account of the caller (`TradingAccount.id`). */
+                account_id: components["parameters"]["AccountId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The account after the reset. */
+            200: {
+                headers: {
+                    "Request-Id": components["headers"]["Request-Id"];
+                    "Idempotent-Replayed": components["headers"]["Idempotent-Replayed"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradingAccount"];
+                };
+            };
+            400: components["responses"]["TradingBadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            402: components["responses"]["PlanRequired"];
+            403: components["responses"]["TradingForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["OrderRejected"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["TradingUnavailable"];
+        };
+    };
+    getTradingBalance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A paper trading account of the caller (`TradingAccount.id`). */
+                account_id: components["parameters"]["AccountId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The balance at the latest price. */
+            200: {
+                headers: {
+                    "Request-Id": components["headers"]["Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradingBalance"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            402: components["responses"]["PlanRequired"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listPositions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A paper trading account of the caller (`TradingAccount.id`). */
+                account_id: components["parameters"]["AccountId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The open positions at the latest price. */
+            200: {
+                headers: {
+                    "Request-Id": components["headers"]["Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PositionList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            402: components["responses"]["PlanRequired"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getPosition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A paper trading account of the caller (`TradingAccount.id`). */
+                account_id: components["parameters"]["AccountId"];
+                /** @description Market identifier, as listed by `GET /markets`. */
+                market: components["parameters"]["Market"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The position at the latest price. */
+            200: {
+                headers: {
+                    "Request-Id": components["headers"]["Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Position"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            402: components["responses"]["PlanRequired"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    updatePosition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A paper trading account of the caller (`TradingAccount.id`). */
+                account_id: components["parameters"]["AccountId"];
+                /** @description Market identifier, as listed by `GET /markets`. */
+                market: components["parameters"]["Market"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "stop_loss_price": 99500,
+                 *       "take_profit_price": 106000
+                 *     }
+                 */
+                "application/json": components["schemas"]["PositionUpdate"];
+            };
+        };
+        responses: {
+            /** @description The position with its stop loss and take profit. */
+            200: {
+                headers: {
+                    "Request-Id": components["headers"]["Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Position"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            402: components["responses"]["PlanRequired"];
+            403: components["responses"]["TradingForbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["OrderRejected"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["TradingUnavailable"];
+        };
+    };
+    closePosition: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Required on trading writes: a retried request with the same key
+                 *     returns the first answer instead of trading twice; see Writes.
+                 *     Without it the request is refused (`idempotency-key-required`).
+                 */
+                "Idempotency-Key": components["parameters"]["RequiredIdempotencyKey"];
+            };
+            path: {
+                /** @description A paper trading account of the caller (`TradingAccount.id`). */
+                account_id: components["parameters"]["AccountId"];
+                /** @description Market identifier, as listed by `GET /markets`. */
+                market: components["parameters"]["Market"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /**
+             * @description The closing market order. It fills at the next live price,
+             *     usually within a second; the position and the fill then show it.
+             */
+            200: {
+                headers: {
+                    "Request-Id": components["headers"]["Request-Id"];
+                    "Idempotent-Replayed": components["headers"]["Idempotent-Replayed"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+            400: components["responses"]["TradingBadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            402: components["responses"]["PlanRequired"];
+            403: components["responses"]["TradingForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["OrderRejected"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["TradingUnavailable"];
+        };
+    };
+    listOrders: {
+        parameters: {
+            query?: {
+                /** @description Open orders or the history. */
+                state?: "open" | "closed";
+                /** @description Only orders in this market. */
+                market?: components["schemas"]["MarketId"];
+                /** @description Items per page. */
+                limit?: components["parameters"]["Limit"];
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                /** @description A paper trading account of the caller (`TradingAccount.id`). */
+                account_id: components["parameters"]["AccountId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of orders. */
+            200: {
+                headers: {
+                    "Request-Id": components["headers"]["Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            402: components["responses"]["PlanRequired"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    placeOrder: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Required on trading writes: a retried request with the same key
+                 *     returns the first answer instead of trading twice; see Writes.
+                 *     Without it the request is refused (`idempotency-key-required`).
+                 */
+                "Idempotency-Key": components["parameters"]["RequiredIdempotencyKey"];
+            };
+            path: {
+                /** @description A paper trading account of the caller (`TradingAccount.id`). */
+                account_id: components["parameters"]["AccountId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "market": "btcusdt",
+                 *       "side": "buy",
+                 *       "type": "limit",
+                 *       "quantity": 0.05,
+                 *       "price": 101000,
+                 *       "leverage": 10
+                 *     }
+                 */
+                "application/json": components["schemas"]["OrderCreate"];
+            };
+        };
+        responses: {
+            /** @description The placed order, or both orders of an `oco`. */
+            201: {
+                headers: {
+                    "Request-Id": components["headers"]["Request-Id"];
+                    Location: components["headers"]["Location"];
+                    "Idempotent-Replayed": components["headers"]["Idempotent-Replayed"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderPlacement"];
+                };
+            };
+            400: components["responses"]["TradingBadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            402: components["responses"]["PlanRequired"];
+            403: components["responses"]["TradingForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["OrderRejected"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["TradingUnavailable"];
+        };
+    };
+    getOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A paper trading account of the caller (`TradingAccount.id`). */
+                account_id: components["parameters"]["AccountId"];
+                order_id: components["parameters"]["OrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The order. */
+            200: {
+                headers: {
+                    "Request-Id": components["headers"]["Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            402: components["responses"]["PlanRequired"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    cancelOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A paper trading account of the caller (`TradingAccount.id`). */
+                account_id: components["parameters"]["AccountId"];
+                order_id: components["parameters"]["OrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The cancelled order and the other cancelled orders of its group. */
+            200: {
+                headers: {
+                    "Request-Id": components["headers"]["Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CancelledOrders"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            402: components["responses"]["PlanRequired"];
+            403: components["responses"]["TradingForbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["OrderRejected"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["TradingUnavailable"];
+        };
+    };
+    modifyOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A paper trading account of the caller (`TradingAccount.id`). */
+                account_id: components["parameters"]["AccountId"];
+                order_id: components["parameters"]["OrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "price": 100500
+                 *     }
+                 */
+                "application/json": components["schemas"]["OrderUpdate"];
+            };
+        };
+        responses: {
+            /** @description The moved order. */
+            200: {
+                headers: {
+                    "Request-Id": components["headers"]["Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            402: components["responses"]["PlanRequired"];
+            403: components["responses"]["TradingForbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["OrderRejected"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["TradingUnavailable"];
+        };
+    };
+    listFills: {
+        parameters: {
+            query?: {
+                /** @description Only fills in this market. */
+                market?: components["schemas"]["MarketId"];
+                /** @description Only fills with a realized profit or loss. */
+                realized?: boolean;
+                /** @description Items per page. */
+                limit?: components["parameters"]["Limit"];
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                /** @description A paper trading account of the caller (`TradingAccount.id`). */
+                account_id: components["parameters"]["AccountId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of fills. */
+            200: {
+                headers: {
+                    "Request-Id": components["headers"]["Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FillPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            402: components["responses"]["PlanRequired"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             429: components["responses"]["RateLimited"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];

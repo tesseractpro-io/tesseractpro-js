@@ -64,4 +64,55 @@ describe('examples', () => {
       ],
     });
   });
+
+  it('orders.ts places a limit order sized from an amount on the market grid, moves it and cancels it', async () => {
+    const lines = await run('orders.ts');
+    expect(lines).toEqual(readmeOutput('node examples/orders.ts'));
+    const trading = mock.requests.filter((r) => r.path.startsWith('/v1/trading/'));
+    expect(trading.map((r) => r.operationId)).toEqual([
+      'listTradingAccounts',
+      'placeOrder',
+      'modifyOrder',
+      'cancelOrder',
+    ]);
+    // 1000 USDT at 101873.5 is 0.0098161 BTC, 0.00981 on the 0.00001 lot; prices on the 0.01 tick.
+    expect(trading[1]?.body).toEqual({
+      market: 'btcusdt',
+      side: 'buy',
+      type: 'limit',
+      quantity: 0.00981,
+      price: 99836.03,
+    });
+    expect(trading[2]?.body).toEqual({ price: 98817.3 });
+  });
+
+  it('orders.ts reports the reason of a rejected order', async () => {
+    mock.enqueue('placeOrder', mock.problem(422, 'order-rejected', { reason: 'insufficient-margin' }));
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      vi.resetModules();
+      expect(await run('orders.ts')).toEqual([]);
+      expect(error.mock.calls).toEqual([['rejected: insufficient-margin']]);
+    } finally {
+      error.mockRestore();
+    }
+  });
+
+  it('position.ts opens a position, sets its stop loss and take profit from the entry, and closes it', async () => {
+    mock.enqueue('getPosition', mock.problem(404, 'not-found'));
+    const lines = await run('position.ts');
+    expect(lines).toEqual(readmeOutput('node examples/position.ts'));
+    const trading = mock.requests.filter((r) => r.path.startsWith('/v1/trading/'));
+    expect(trading.map((r) => r.operationId)).toEqual([
+      'listTradingAccounts',
+      'placeOrder',
+      'getPosition',
+      'getPosition',
+      'updatePosition',
+      'closePosition',
+    ]);
+    expect(trading[1]?.body).toEqual({ market: 'btcusdt', side: 'buy', type: 'market', quantity: 0.00981 });
+    // The example position entered at 101250.
+    expect(trading[4]?.body).toEqual({ stop_loss_price: 99225, take_profit_price: 105300 });
+  });
 });

@@ -16,6 +16,7 @@ export {
   ConflictError,
   ConnectionError,
   NotFoundError,
+  OrderRejectedError,
   PermissionError,
   PlanRequiredError,
   PreconditionFailedError,
@@ -26,6 +27,9 @@ export {
   SubscriptionPermissionError,
   TesseractProError,
   TimeoutError,
+  TradingAccountDisabledError,
+  TradingDisabledError,
+  TradingSuspendedError,
   ValidationError,
 } from './errors.js';
 export { Page, type PageBody, PagePromise } from './pagination.js';
@@ -42,6 +46,8 @@ export type { DrawingTools } from './resources/drawing-tools.js';
 export type { Drawings } from './resources/drawings.js';
 export type { Charts, Layouts } from './resources/layouts.js';
 export type { Markets } from './resources/markets.js';
+export type { Fills, Orders, Positions, Trading, TradingAccounts } from './resources/trading.js';
+export { estimatedLiquidationPrice, quantityFromAmount, requiredMargin, roundToTick } from './sizing.js';
 export {
   isTimeframe,
   parseTimeframe,

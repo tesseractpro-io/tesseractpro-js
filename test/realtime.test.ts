@@ -3,6 +3,7 @@ import {
   AuthenticationError,
   type DrawingEvent,
   type Realtime,
+  type RealtimeSubscription,
   SubscriptionLimitError,
   SubscriptionPermissionError,
   TesseractPro,
@@ -186,5 +187,64 @@ describe('realtime', () => {
     mock.enqueue('createRealtimeToken', token('t1', ['api_quotes:{market}']));
     const rt = await connect();
     expect(() => rt.layouts()).toThrow(SubscriptionPermissionError);
+    expect(() => rt.orders()).toThrow(SubscriptionPermissionError);
+    expect(() => rt.tradingAccounts()).toThrow(SubscriptionPermissionError);
+  });
+});
+
+describe('trading channels', () => {
+  const TRADING = ['api_orders', 'api_fills', 'api_positions', 'api_trading_accounts'].map((ns) => `${ns}:${USER}`);
+
+  it('subscribes to the owner’s channels from the token and delivers their typed events', async () => {
+    mock.enqueue('createRealtimeToken', token('t1', ['api_quotes:{market}', ...TRADING]));
+    const rt = await connect();
+    const subs = [rt.orders(), rt.fills(), rt.positions(), rt.tradingAccounts()];
+    await Promise.all(subs.map((s) => s.ready()));
+    expect(centrifugo.commands.flatMap((c) => c.subscribe?.channel ?? [])).toEqual(TRADING);
+
+    const envelopes = [
+      ['OrderEnvelope'],
+      ['FillEnvelope'],
+      ['PositionsEnvelope', 'PositionClosedEnvelope', 'MarginWarningEnvelope'],
+      ['BalanceEnvelope', 'TradingAccountEnvelope', 'TradingAccountDeletedEnvelope'],
+    ].map((names) => names.flatMap((name) => fixtures<{ type: string }>(name, 'events')));
+    const received = await Promise.all(
+      subs.map((sub, i) => {
+        const expected = envelopes[i] ?? [];
+        const events: unknown[] = [];
+        return new Promise<unknown[]>((resolve) => {
+          (sub as RealtimeSubscription<{ type: string }>).on('event', (event) => {
+            events.push(event);
+            if (events.length === expected.length) resolve(events);
+          });
+          for (const envelope of [{ type: 'order.archived', v: 1, data: {} }, ...expected]) {
+            centrifugo.publish(sub.channel, envelope);
+          }
+        });
+      }),
+    );
+    expect(received).toEqual(envelopes);
+    const types = envelopes.map((list) => [...new Set(list.map((e) => e.type))]);
+    expect(types).toEqual([
+      ['order.updated'],
+      ['fill'],
+      ['positions', 'position.closed', 'margin.warning'],
+      ['balance', 'trading_account.created', 'trading_account.updated', 'trading_account.deleted'],
+    ]);
+  });
+
+  it('signals resync on the first subscribe and on every resubscribe, as they keep no history', async () => {
+    mock.enqueue('createRealtimeToken', token('t1', TRADING));
+    const rt = await connect();
+    const orders = rt.orders();
+    let resyncs = 0;
+    orders.on('resync', () => resyncs++);
+    await orders.once('subscribed');
+    expect(resyncs).toBe(1);
+
+    const back = orders.once('subscribed');
+    centrifugo.drop();
+    await back;
+    expect(resyncs).toBe(2);
   });
 });

@@ -17,11 +17,16 @@ export interface OpenAPIParameter {
   $ref?: string;
 }
 
+export interface OpenAPIResponse {
+  $ref?: string;
+  content?: Record<string, MediaType>;
+}
+
 export interface OpenAPIOperation {
   operationId: string;
   parameters?: OpenAPIParameter[];
   requestBody?: { content: Record<string, MediaType> };
-  responses: Record<string, { $ref?: string; content?: Record<string, MediaType> }>;
+  responses: Record<string, OpenAPIResponse>;
 }
 
 export interface MediaType {
@@ -175,6 +180,11 @@ export function responseExample<T = unknown>(operationId: string): T | undefined
         .map(([, response]) => response.content?.['application/json']),
     ];
     for (const m of media) for (const value of mediaExamples(m)) if (m) roots.push(['rest', m.schema, value]);
+  }
+  // Error responses: the problem examples, such as the reason of a rejected order.
+  for (const response of Object.values(openapi.components.responses as Record<string, OpenAPIResponse>)) {
+    const m = response.content?.['application/problem+json'];
+    for (const value of mediaExamples(m)) if (m) roots.push(['rest', m.schema, value]);
   }
   for (const kind of ['rest', 'events'] as const) {
     for (const [name, schema] of Object.entries(documents[kind].components.schemas as Record<string, Schema>)) {

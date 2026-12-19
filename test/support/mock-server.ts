@@ -78,6 +78,7 @@ function coerce(raw: string, schema: Record<string, unknown>): unknown {
   if (resolved.type === 'integer' || resolved.type === 'number') {
     return /^-?\d+(\.\d+)?$/.test(raw) ? Number(raw) : raw;
   }
+  if (resolved.type === 'boolean') return raw === 'true' ? true : raw === 'false' ? false : raw;
   if (resolved.type === 'array') return raw.split(',');
   return raw;
 }
