@@ -327,6 +327,12 @@ export interface components {
             scope?: components["schemas"]["Scope"];
             /** @description With `validation-failed`, one entry per invalid field. */
             errors?: components["schemas"]["FieldError"][];
+            /**
+             * Format: date-time
+             * @description With `api-key-blocked` or `api-access-suspended`, when the block
+             *     ends on its own; absent when it lasts until Tesseract Pro lifts it.
+             */
+            blocked_until?: string;
         };
         /**
          * @description Stable error code. New codes may be added within v1.
@@ -663,8 +669,8 @@ export interface components {
         };
         /**
          * @description No key, or a key that does not authenticate. Codes: `unauthenticated`
-         *     (no or malformed `Authorization`), `invalid-api-key` (unknown or
-         *     revoked), `api-key-expired`.
+         *     (no or malformed `Authorization`, or a key sent by a browser),
+         *     `invalid-api-key` (unknown or revoked), `api-key-expired`.
          */
         Unauthenticated: {
             headers: {
@@ -688,8 +694,10 @@ export interface components {
         /**
          * @description The key may not do this. Codes: `insufficient-scope` (the problem's
          *     `scope` names the missing scope), `api-key-blocked` (blocked by
-         *     Tesseract Pro), `api-access-suspended` (the account's API access is
-         *     suspended), `account-blocked`.
+         *     Tesseract Pro, or for 15 minutes after hitting the rate limit too
+         *     often), `api-access-suspended` (the account's API access is
+         *     suspended), `account-blocked`. A block's reason is in `detail`, its
+         *     end in `blocked_until`.
          */
         Forbidden: {
             headers: {
@@ -1315,8 +1323,8 @@ export interface operations {
                  *         }
                  *       ],
                  *       "constants": {
-                 *         "color": "#2962ff",
-                 *         "width": 2
+                 *         "lineColor": "#2962ff",
+                 *         "lineStyle": "dashed"
                  *       }
                  *     }
                  */
