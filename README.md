@@ -1,8 +1,8 @@
 # tesseractpro-js
 
 Official TypeScript client for the [Tesseract Pro](https://tesseractpro.io) API: market data,
-layouts, charts and drawings over REST, and live quotes, candles, trades, layout and drawing
-events over the realtime WebSocket.
+layouts, charts, drawings and paper trading over REST, and live quotes, candles, trades, layout
+and drawing events over the realtime WebSocket.
 
 - Node 20+, Bun and Deno; ESM and CommonJS; types for every request, response and event
 - Typed errors, retries with backoff, automatic idempotency keys, auto-paging lists
@@ -14,7 +14,8 @@ events over the realtime WebSocket.
 
 The API is available on the Pro plan. Create a key in Settings → API keys and give it the
 scopes you need (`market:read`, `layouts:read`, `layouts:write`, `drawings:read`,
-`drawings:write`).
+`drawings:write`, `trading:read`, `trading:write`). A key gets `trading:write` only when you
+choose it explicitly.
 
 ## Install
 
@@ -99,7 +100,67 @@ Methods follow the operations of the [OpenAPI document](spec/openapi.yaml):
 | `tp.createRealtimeToken()` | `POST /realtime/token` | any |
 
 Request and response types are exported by name (`Market`, `Candle`, `Drawing`,
-`DrawingCreate`, …), generated from the spec.
+`DrawingCreate`, `Order`, `OrderCreate`, …), generated from the spec.
+
+### Paper trading
+
+Paper trading accounts trade with play money at live prices; nothing reaches a real broker.
+Reads need `trading:read`, changes `trading:write`.
+
+| Method | Operation |
+|---|---|
+| `tp.trading.accounts.list()` | `GET /trading/accounts` |
+| `tp.trading.accounts.create({ name, market_type, initial_balance })` | `POST /trading/accounts` |
+| `tp.trading.accounts.get(accountId)` | `GET /trading/accounts/{account_id}` |
+| `tp.trading.accounts.delete(accountId)` | `DELETE /trading/accounts/{account_id}` |
+| `tp.trading.accounts.reset(accountId)` | `POST /trading/accounts/{account_id}/reset` |
+| `tp.trading.accounts.balance(accountId)` | `GET /trading/accounts/{account_id}/balance` |
+| `tp.trading.positions.list(accountId)` | `GET /trading/accounts/{account_id}/positions` |
+| `tp.trading.positions.get(accountId, market)` | `GET /trading/accounts/{account_id}/positions/{market}` |
+| `tp.trading.positions.update(accountId, market, { stop_loss_price, take_profit_price })` | `PATCH /trading/accounts/{account_id}/positions/{market}` |
+| `tp.trading.positions.close(accountId, market)` | `POST /trading/accounts/{account_id}/positions/{market}/close` |
+| `tp.trading.orders.list(accountId, { state, market, limit })` | `GET /trading/accounts/{account_id}/orders` |
+| `tp.trading.orders.place(accountId, order)` | `POST /trading/accounts/{account_id}/orders` |
+| `tp.trading.orders.get(accountId, orderId)` | `GET /trading/accounts/{account_id}/orders/{order_id}` |
+| `tp.trading.orders.modify(accountId, orderId, { price, stop_price, activation_price })` | `PATCH /trading/accounts/{account_id}/orders/{order_id}` |
+| `tp.trading.orders.cancel(accountId, orderId)` | `DELETE /trading/accounts/{account_id}/orders/{order_id}` |
+| `tp.trading.fills.list(accountId, { market, realized, limit })` | `GET /trading/accounts/{account_id}/fills` |
+
+`orders.place` returns the new order, or for an `oco` both orders, the limit order first;
+`orders.cancel` returns the cancelled order and the other orders of its group cancelled with it.
+`orders.list` (open orders, or the history with `state: 'closed'`) and `fills.list` page like the
+other lists.
+
+```ts
+import { OrderRejectedError, quantityFromAmount, roundToTick } from '@tesseractpro/api';
+
+const market = await tp.markets.get('btcusdt');
+const [quote] = await tp.markets.quotes(['btcusdt']);
+try {
+  const [order] = await tp.trading.orders.place(accountId, {
+    market: 'btcusdt',
+    side: 'buy',
+    type: 'limit',
+    quantity: quantityFromAmount(1000, quote.price, market.lot_size), // 1000 USDT, rounded down to the lot
+    price: roundToTick(quote.price * 0.98, market.precision),
+    leverage: 10,
+  });
+} catch (error) {
+  if (error instanceof OrderRejectedError) console.error(error.reason); // e.g. 'insufficient-margin'
+  else throw error;
+}
+```
+
+Orders must be on the market's grid: a quantity a whole multiple of `lot_size` and at least
+`min_quantity`, prices on the tick `10^-precision`. The API refuses off-grid values and never
+rounds them; these helpers do it the way the Trading panel does:
+
+| Helper | Result |
+|---|---|
+| `quantityFromAmount(amount, price, lotSize)` | `floor(amount / price / lotSize) × lotSize`, the quantity an amount of quote currency buys |
+| `roundToTick(price, precision)` | the price rounded to the nearest tick |
+| `requiredMargin(quantity, price, leverage)` | `quantity × price / leverage`, the margin an order reserves |
+| `estimatedLiquidationPrice(side, entryPrice, leverage)` | a long at `entry × (1 − 0.5 / leverage)`, a short at `entry × (1 + 0.5 / leverage)` |
 
 ### Pagination
 
@@ -137,6 +198,15 @@ with `status`, `code` (the problem code), `requestId` and the RFC 9457 `problem`
 | `RateLimitError` | 429 | `retryAfter` in seconds |
 | `ServerError` | 5xx | |
 
+Paper trading adds subclasses for its own problem codes:
+
+| Class | Extends | Code |
+|---|---|---|
+| `OrderRejectedError` | `ValidationError` (422) | `order-rejected`; `reason` says why, such as `insufficient-margin`, `limit-would-fill`, `quantity-not-on-lot` or `market-closed` |
+| `TradingSuspendedError` | `PermissionError` (403) | `trading-suspended`: no trading writes with this key; reads keep working |
+| `TradingAccountDisabledError` | `PermissionError` (403) | `trading-account-disabled`: orders cannot be placed, moved or closed on this account; they can be cancelled |
+| `TradingDisabledError` | `ServerError` (503) | `trading-disabled`: trading is switched off for maintenance |
+
 `ConnectionError` and `TimeoutError` mean no response arrived.
 
 ```ts
@@ -164,7 +234,13 @@ response.
 ### Idempotency
 
 Every `POST` carries an `Idempotency-Key` (a UUIDv4 unless you pass `idempotencyKey`), and its
-retries reuse it, so a retried create never creates twice.
+retries reuse it, so a retried create never creates twice and a retried order is placed once.
+Trading writes require the key; pass your own to retry a request yourself, for example after a
+restart:
+
+```ts
+await tp.trading.orders.place(accountId, order, { idempotencyKey: `entry-${signalId}` });
+```
 
 ### Concurrent changes
 
@@ -192,13 +268,20 @@ blocked, plan ended), the connection closes and `realtime` emits the `APIError`.
 | `realtime.trades(market)` | `api_trades:{market}` | `trades` |
 | `realtime.layouts()` | `api_layouts:{user_id}` | `layout.created`, `layout.updated`, `layout.deleted` |
 | `realtime.drawings()` | `api_drawings:{user_id}` | `drawing.created`, `drawing.updated`, `drawing.deleted`, `drawings.cleared` |
+| `realtime.orders()` | `api_orders:{user_id}` | `order.updated` |
+| `realtime.fills()` | `api_fills:{user_id}` | `fill` |
+| `realtime.positions()` | `api_positions:{user_id}` | `positions`, `position.closed`, `margin.warning` |
+| `realtime.tradingAccounts()` | `api_trading_accounts:{user_id}` | `balance`, `trading_account.created`, `trading_account.updated`, `trading_account.deleted` |
 
 Each returns a subscription with these events:
 
 - `event`: a typed event; `event.type` tells them apart. Event types the library does not know
   are skipped.
 - `resync`: the subscription came back after a gap that could not be recovered. Market channels
-  keep no history; account channels recover up to 10 minutes. Re-read over REST.
+  keep no history; layout and drawing channels recover up to 10 minutes. Re-read over REST.
+  Trading channels keep no history either and also emit `resync` once first subscribed: read
+  the accounts, balances, positions, open orders and fills there, and apply the events from
+  then on.
 - `error`: `SubscriptionPermissionError` (code 103: the key may not read the channel),
   `SubscriptionLimitError` (code 1429: too many market subscriptions, see `me().rate_limits`),
   or another `RealtimeError`.
@@ -224,7 +307,9 @@ isTimeframe('1H'); // false: H is not a unit
 
 [`examples/`](examples) holds runnable scripts: the last 100 one-hour candles of a market
 (`candles.ts`), a trend line drawn on a layout's chart (`draw.ts`), drawing changes made in the
-app (`watch-drawings.ts`) and the quotes of three markets (`quotes.ts`). With Node 22.18+ or
+app (`watch-drawings.ts`), the quotes of three markets (`quotes.ts`), a paper limit order placed,
+moved and cancelled (`orders.ts`), a paper position opened, protected with a stop loss and a
+take profit and closed (`position.ts`), and fills as they happen (`watch-fills.ts`). With Node 22.18+ or
 Bun, run them from a clone after `pnpm install && pnpm build`. The output below is what they
 print for the examples in the API contract; the tests run them against those examples.
 
@@ -238,6 +323,21 @@ $ TESSERACTPRO_API_KEY=tpro_… node examples/candles.ts
 ```sh
 $ TESSERACTPRO_API_KEY=tpro_… node examples/draw.ts
 drew 0c4d2a1b-6e8f-4a0b-9c1d-2e3f4a5b6c7d on Swing, btcusdt 1h
+```
+
+```sh
+$ TESSERACTPRO_API_KEY=tpro_… node examples/orders.ts
+placed buy limit 0.05 btcusdt at 101000: 4f2a9c7e-1b3d-4e5f-8a6b-7c9d0e1f2a3b
+moved to 100500
+cancelled 4f2a9c7e-1b3d-4e5f-8a6b-7c9d0e1f2a3b
+```
+
+```sh
+$ TESSERACTPRO_API_KEY=tpro_… node examples/position.ts
+placed market buy 0.05 btcusdt
+long 0.1 btcusdt at 101250
+stop loss 99500, take profit 106000
+closing with sell market 0.1: 7a1c3e5b-9d2f-4b6a-8c0e-1f3a5c7e9b2d
 ```
 
 ## Spec

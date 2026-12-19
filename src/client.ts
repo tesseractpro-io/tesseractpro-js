@@ -4,6 +4,7 @@ import { DrawingTools } from './resources/drawing-tools.js';
 import { Drawings } from './resources/drawings.js';
 import { Layouts } from './resources/layouts.js';
 import { Markets } from './resources/markets.js';
+import { Trading } from './resources/trading.js';
 import { isRetryable, type RetryMethod, retryDelay, sleep } from './retry.js';
 import type { Me, RealtimeToken } from './types.js';
 import { VERSION } from './version.js';
@@ -90,6 +91,7 @@ export class TesseractPro {
   readonly layouts: Layouts;
   readonly drawingTools: DrawingTools;
   readonly drawings: Drawings;
+  readonly trading: Trading;
   readonly #apiKey: string;
   readonly #fetch: typeof fetch;
   #rateLimit: RateLimitInfo | undefined;
@@ -117,6 +119,7 @@ export class TesseractPro {
     this.layouts = new Layouts(this);
     this.drawingTools = new DrawingTools(this);
     this.drawings = new Drawings(this);
+    this.trading = new Trading(this);
   }
 
   /** The `RateLimit-*` values of the latest response, if any response carried them. */

@@ -1,4 +1,4 @@
-import type { FieldError, Problem, ProblemCode, Scope } from './types.js';
+import type { FieldError, OrderRejectReason, Problem, ProblemCode, Scope } from './types.js';
 
 /** Base class of every error the library throws. */
 export class TesseractProError extends Error {
@@ -53,6 +53,16 @@ export class PermissionError extends APIError {
   }
 }
 
+/** 403 `trading-suspended`: trading is suspended for this key. Its reads keep working. */
+export class TradingSuspendedError extends PermissionError {
+  override name = 'TradingSuspendedError';
+}
+
+/** 403 `trading-account-disabled`: orders on this paper account cannot be placed, moved or closed; they can be cancelled. */
+export class TradingAccountDisabledError extends PermissionError {
+  override name = 'TradingAccountDisabledError';
+}
+
 /** 404: `not-found`, or `trades-not-recorded` for a market without trade recording. */
 export class NotFoundError extends APIError {
   override name = 'NotFoundError';
@@ -87,6 +97,18 @@ export class ValidationError extends APIError {
   }
 }
 
+/** 422 `order-rejected`: the order, or the change to it, is refused; `reason` says why. */
+export class OrderRejectedError extends ValidationError {
+  override name = 'OrderRejectedError';
+  /** Why the order was refused; reasons added within v1 arrive as plain strings. */
+  readonly reason: OrderRejectReason | (string & {}) | undefined;
+
+  constructor(status: number, problem: Problem | undefined, headers: Headers) {
+    super(status, problem, headers);
+    this.reason = problem?.reason;
+  }
+}
+
 /** 429 `rate-limited`. Thrown once the client's retries are used up. */
 export class RateLimitError extends APIError {
   override name = 'RateLimitError';
@@ -103,6 +125,11 @@ export class RateLimitError extends APIError {
 /** 5xx: `internal` or `unavailable`, or a failure in front of the API. */
 export class ServerError extends APIError {
   override name = 'ServerError';
+}
+
+/** 503 `trading-disabled`: trading is switched off for maintenance. Thrown once the client's retries are used up. */
+export class TradingDisabledError extends ServerError {
+  override name = 'TradingDisabledError';
 }
 
 /** The request did not get a response: DNS, connection or TLS failure. `cause` holds the underlying error. */
@@ -161,6 +188,9 @@ export function errorFromResponse(status: number, body: unknown, headers: Header
     case 402:
       return new PlanRequiredError(status, problem, headers);
     case 403:
+      if (problem?.code === 'trading-suspended') return new TradingSuspendedError(status, problem, headers);
+      if (problem?.code === 'trading-account-disabled')
+        return new TradingAccountDisabledError(status, problem, headers);
       return new PermissionError(status, problem, headers);
     case 404:
       return new NotFoundError(status, problem, headers);
@@ -169,10 +199,12 @@ export function errorFromResponse(status: number, body: unknown, headers: Header
     case 412:
       return new PreconditionFailedError(status, problem, headers);
     case 422:
+      if (problem?.code === 'order-rejected') return new OrderRejectedError(status, problem, headers);
       return new ValidationError(status, problem, headers);
     case 429:
       return new RateLimitError(status, problem, headers);
   }
+  if (status === 503 && problem?.code === 'trading-disabled') return new TradingDisabledError(status, problem, headers);
   if (status >= 500) return new ServerError(status, problem, headers);
   return new APIError(status, problem, headers);
 }

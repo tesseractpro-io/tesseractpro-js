@@ -6,6 +6,8 @@ import { fixture, operations, responseExample } from './support/spec.js';
 const LAYOUT = '3f6c1d2e-8a4b-4c3d-9e1f-2a3b4c5d6e7f';
 const DRAWING = '0c4d2a1b-6e8f-4a0b-9c1d-2e3f4a5b6c7d';
 const CHART = 'c-7Qm2';
+const ACCOUNT = '8a3e5c1f-2b4d-4e6f-9a1b-3c5d7e9f0a2b';
+const ORDER = '4f2a9c7e-1b3d-4e5f-8a6b-7c9d0e1f2a3b';
 
 let mock: MockServer;
 let tp: TesseractPro;
@@ -28,6 +30,8 @@ afterAll(() => mock.close());
  * below fails when the spec has an operation without a method here.
  */
 const data = (body: unknown) => (typeof body === 'object' && body !== null && 'data' in body ? body.data : undefined);
+const orders = (body: unknown) =>
+  typeof body === 'object' && body !== null && 'orders' in body ? body.orders : undefined;
 const calls: Record<string, { call: () => Promise<unknown>; unwrap?: (body: unknown) => unknown }> = {
   getMe: { call: () => tp.me() },
   listMarkets: {
@@ -52,6 +56,28 @@ const calls: Record<string, { call: () => Promise<unknown>; unwrap?: (body: unkn
   updateDrawing: { call: () => tp.drawings.update(DRAWING, fixture('DrawingUpdate'), { ifMatch: '"v1"' }) },
   deleteDrawing: { call: () => tp.drawings.delete(DRAWING, { ifMatch: '"v1"' }) },
   createRealtimeToken: { call: () => tp.createRealtimeToken() },
+  listTradingAccounts: { call: () => tp.trading.accounts.list(), unwrap: data },
+  createTradingAccount: {
+    call: () => tp.trading.accounts.create({ name: 'Breakout plan', market_type: 'futures', initial_balance: 100000 }),
+  },
+  getTradingAccount: { call: () => tp.trading.accounts.get(ACCOUNT) },
+  deleteTradingAccount: { call: () => tp.trading.accounts.delete(ACCOUNT) },
+  resetTradingAccount: { call: () => tp.trading.accounts.reset(ACCOUNT) },
+  getTradingBalance: { call: () => tp.trading.accounts.balance(ACCOUNT) },
+  listPositions: { call: () => tp.trading.positions.list(ACCOUNT), unwrap: data },
+  getPosition: { call: () => tp.trading.positions.get(ACCOUNT, 'btcusdt') },
+  updatePosition: {
+    call: () => tp.trading.positions.update(ACCOUNT, 'btcusdt', { stop_loss_price: 99500, take_profit_price: null }),
+  },
+  closePosition: { call: () => tp.trading.positions.close(ACCOUNT, 'btcusdt') },
+  listOrders: {
+    call: async () => (await tp.trading.orders.list(ACCOUNT, { state: 'open', market: 'btcusdt', limit: 50 })).body,
+  },
+  placeOrder: { call: () => tp.trading.orders.place(ACCOUNT, fixture('OrderCreate')), unwrap: orders },
+  getOrder: { call: () => tp.trading.orders.get(ACCOUNT, ORDER) },
+  modifyOrder: { call: () => tp.trading.orders.modify(ACCOUNT, ORDER, fixture('OrderUpdate')) },
+  cancelOrder: { call: () => tp.trading.orders.cancel(ACCOUNT, ORDER), unwrap: orders },
+  listFills: { call: async () => (await tp.trading.fills.list(ACCOUNT, { realized: true, limit: 20 })).body },
 };
 
 describe('operations', () => {

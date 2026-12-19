@@ -12,7 +12,19 @@ import {
   type TesseractProError,
 } from './errors.js';
 import { parseTimeframe } from './timeframe.js';
-import type { CandleEvent, DrawingEvent, LayoutEvent, MarketId, QuoteEvent, TradesEvent } from './types.js';
+import type {
+  CandleEvent,
+  DrawingEvent,
+  FillEvent,
+  LayoutEvent,
+  MarketId,
+  OrderEvent,
+  PositionEvent,
+  QuoteEvent,
+  RealtimeEvent,
+  TradesEvent,
+  TradingAccountEvent,
+} from './types.js';
 
 /** Event types each channel delivers. Other types are skipped: new ones may be added within v1. */
 export const EVENT_TYPES = {
@@ -21,9 +33,11 @@ export const EVENT_TYPES = {
   trades: ['trades'],
   layouts: ['layout.created', 'layout.updated', 'layout.deleted'],
   drawings: ['drawing.created', 'drawing.updated', 'drawing.deleted', 'drawings.cleared'],
-} as const satisfies Record<string, readonly RealtimeEventType[]>;
-
-type RealtimeEventType = (QuoteEvent | CandleEvent | TradesEvent | LayoutEvent | DrawingEvent)['type'];
+  orders: ['order.updated'],
+  fills: ['fill'],
+  positions: ['positions', 'position.closed', 'margin.warning'],
+  tradingAccounts: ['balance', 'trading_account.created', 'trading_account.updated', 'trading_account.deleted'],
+} as const satisfies Record<string, readonly RealtimeEvent['type'][]>;
 
 export interface RealtimeOptions {
   /**
@@ -86,8 +100,9 @@ export interface SubscriptionEvents<E> extends EventMap {
   /** A typed event of the channel. */
   event: [E];
   /**
-   * The subscription came back after a gap and missed publications could not be
-   * recovered: re-read the state over REST.
+   * Re-read the state over REST: the subscription came back after a gap and missed
+   * publications could not be recovered. Trading channels keep no history, so they
+   * also emit it once subscribed the first time: read the initial state there.
    */
   resync: [];
   subscribed: [];
@@ -101,7 +116,7 @@ export class RealtimeSubscription<E extends { type: string }> extends Emitter<Su
   readonly channel: string;
   readonly #sub: Subscription;
 
-  constructor(sub: Subscription, types: readonly string[]) {
+  constructor(sub: Subscription, types: readonly string[], resyncOnFirstSubscribe = false) {
     super();
     this.channel = sub.channel;
     this.#sub = sub;
@@ -118,9 +133,11 @@ export class RealtimeSubscription<E extends { type: string }> extends Emitter<Su
       if (isEvent(ctx.data)) this.emit('event', ctx.data);
     });
     sub.on('subscribed', (ctx) => {
-      // Market channels keep no history, so every resubscribe is a gap; account
-      // channels recover up to 10 minutes and report `recovered: false` past that.
-      if (subscribedBefore && !(ctx.wasRecovering && ctx.recovered)) this.emit('resync');
+      // Market and trading channels keep no history, so every resubscribe is a gap;
+      // layout and drawing channels recover up to 10 minutes and report
+      // `recovered: false` past that. Trading clients read their state after the
+      // first subscribe too, so events from then on apply to it.
+      if ((subscribedBefore || resyncOnFirstSubscribe) && !(ctx.wasRecovering && ctx.recovered)) this.emit('resync');
       subscribedBefore = true;
       this.emit('subscribed');
     });
@@ -256,6 +273,38 @@ export class Realtime extends Emitter<RealtimeEvents> {
     return this.#subscribe(this.#ownChannel('api_drawings', 'drawings:read'), EVENT_TYPES.drawings);
   }
 
+  /**
+   * Order changes on every paper trading account of the key's owner (`api_orders`):
+   * placed, moved, filled, cancelled, rejected, expired, each with the whole order.
+   * Scope `trading:read`. Emits `resync` after every subscribe: re-read the open orders then.
+   */
+  orders(): RealtimeSubscription<OrderEvent> {
+    return this.#subscribe(this.#ownChannel('api_orders', 'trading:read'), EVENT_TYPES.orders, true);
+  }
+
+  /** Fills on every paper trading account of the key's owner (`api_fills`). Scope `trading:read`. */
+  fills(): RealtimeSubscription<FillEvent> {
+    return this.#subscribe(this.#ownChannel('api_fills', 'trading:read'), EVENT_TYPES.fills, true);
+  }
+
+  /**
+   * Positions of the key's owner (`api_positions`): `positions` (all open positions of one
+   * account, at most 4 a second while only mark prices move), `position.closed` and
+   * `margin.warning`. Scope `trading:read`.
+   */
+  positions(): RealtimeSubscription<PositionEvent> {
+    return this.#subscribe(this.#ownChannel('api_positions', 'trading:read'), EVENT_TYPES.positions, true);
+  }
+
+  /**
+   * Paper trading accounts of the key's owner (`api_trading_accounts`): `balance` (at most
+   * 4 a second while only open profit or loss moves) and account created, updated and
+   * deleted. Scope `trading:read`.
+   */
+  tradingAccounts(): RealtimeSubscription<TradingAccountEvent> {
+    return this.#subscribe(this.#ownChannel('api_trading_accounts', 'trading:read'), EVENT_TYPES.tradingAccounts, true);
+  }
+
   /** Closes the connection and ends every subscription. */
   close(): void {
     this.#centrifuge.disconnect();
@@ -270,10 +319,18 @@ export class Realtime extends Emitter<RealtimeEvents> {
     return channel;
   }
 
-  #subscribe<E extends { type: string }>(channel: string, types: readonly string[]): RealtimeSubscription<E> {
+  #subscribe<E extends { type: string }>(
+    channel: string,
+    types: readonly string[],
+    resyncOnFirstSubscribe = false,
+  ): RealtimeSubscription<E> {
     const existing = this.#subscriptions.get(channel);
     if (existing) return existing as RealtimeSubscription<E>;
-    const subscription = new RealtimeSubscription<E>(this.#centrifuge.newSubscription(channel), types);
+    const subscription = new RealtimeSubscription<E>(
+      this.#centrifuge.newSubscription(channel),
+      types,
+      resyncOnFirstSubscribe,
+    );
     this.#subscriptions.set(channel, subscription as RealtimeSubscription<{ type: string }>);
     subscription.subscribe();
     return subscription;
