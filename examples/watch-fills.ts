@@ -7,7 +7,7 @@
 // reconnect) the latest fills are read over REST instead. The key needs
 // trading:read.
 
-import { type Fill, TesseractPro } from '@tesseractpro/api';
+import { type Fill, NotFoundError, TesseractPro } from '@tesseractpro/api';
 
 const tp = new TesseractPro(undefined, { baseUrl: process.env.TESSERACTPRO_BASE_URL });
 const realtime = await tp.realtime();
@@ -22,10 +22,19 @@ const fills = realtime.fills();
 fills.on('error', (error) => console.error(error.message));
 fills.on('event', ({ data }) => print(data.fill));
 fills.on('resync', async () => {
-  for (const account of await tp.trading.accounts.list()) {
-    const page = await tp.trading.fills.list(account.id, { limit: 5 });
-    console.log(`latest fills of ${account.name}:`);
-    for (const fill of page.data.reverse()) print(fill);
+  try {
+    for (const account of await tp.trading.accounts.list()) {
+      // An account deleted in the meantime (in the app, or by another script) is skipped.
+      const page = await tp.trading.fills.list(account.id, { limit: 5 }).catch((error: unknown) => {
+        if (error instanceof NotFoundError) return null;
+        throw error;
+      });
+      if (!page) continue;
+      console.log(`latest fills of ${account.name}:`);
+      for (const fill of page.data.reverse()) print(fill);
+    }
+  } catch (error) {
+    console.error(`re-reading the fills failed: ${error instanceof Error ? error.message : String(error)}`);
   }
 });
 
