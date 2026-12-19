@@ -1,6 +1,6 @@
-// Draws a trend line on a chart of a layout, from the lowest low of the first
-// half of the last 100 bars to the lowest low of the second half. The open app
-// shows it at once.
+// Draws a trend line (the built-in Ray tool) on a chart of a layout, from the
+// lowest low of the first half of the last 100 bars to the lowest low of the
+// second half. The open app shows it at once.
 //
 //   TESSERACTPRO_API_KEY=tpro_… LAYOUT_ID=<uuid> node examples/draw.ts
 //
@@ -17,8 +17,8 @@ const layout = await tp.layouts.get(layoutId);
 const chart = layout.charts.find((c) => c.market !== null && c.timeframe !== null);
 if (!chart?.market || !chart.timeframe) throw new Error(`layout ${layout.name} has no chart with its own market`);
 
-const tool = (await tp.drawingTools.list()).find((t) => t.built_in && t.name === 'Trend Line');
-if (!tool) throw new Error('no Trend Line tool');
+const tool = (await tp.drawingTools.list()).find((t) => t.built_in && t.name === 'Ray');
+if (!tool) throw new Error('no built-in Ray tool');
 
 const { data: candles } = await tp.markets.candles(chart.market, { timeframe: chart.timeframe, limit: 100 });
 const lowest = (bars: Candle[]) => bars.reduce((low, bar) => (bar.low < low.low ? bar : low));
