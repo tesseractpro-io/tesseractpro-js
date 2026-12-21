@@ -81,6 +81,12 @@ const calls: Record<string, { call: () => Promise<unknown>; unwrap?: (body: unkn
   modifyOrder: { call: () => tp.trading.orders.modify(ACCOUNT, ORDER, fixture('OrderUpdate')) },
   cancelOrder: { call: () => tp.trading.orders.cancel(ACCOUNT, ORDER), unwrap: orders },
   listFills: { call: async () => (await tp.trading.fills.list(ACCOUNT, { realized: true, limit: 20 })).body },
+  searchDocs: {
+    call: () => tp.docs.search('relative strength index', { book: 'tscript', language: 'en', limit: 5 }),
+    unwrap: data,
+  },
+  getDoc: { call: () => tp.docs.get('tscript', { path: 'reference/ta', language: 'nl' }) },
+  checkScript: { call: () => tp.scripts.check('//@version=6\nindicator("RSI")\nplot(ta.rsi(close, 14))\n') },
 };
 
 describe('operations', () => {
