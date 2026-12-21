@@ -67,6 +67,18 @@ export type DocPage = Schemas['DocPage'];
 export type ScriptCheckRequest = Schemas['ScriptCheckRequest'];
 export type ScriptCheck = Schemas['ScriptCheck'];
 export type ScriptDiagnostic = Schemas['ScriptDiagnostic'];
+export type ScriptSummary = Schemas['ScriptSummary'];
+export type ScriptPage = Schemas['ScriptPage'];
+export type Script = Schemas['Script'];
+export type ScriptInput = Schemas['ScriptInput'];
+export type ScriptCreate = Schemas['ScriptCreate'];
+export type ScriptUpdate = Schemas['ScriptUpdate'];
+export type ChartIndicator = Schemas['ChartIndicator'];
+export type ChartIndicatorList = Schemas['ChartIndicatorList'];
+export type ChartIndicatorCreate = Schemas['ChartIndicatorCreate'];
+export type IndicatorOutput = Schemas['IndicatorOutput'];
+export type IndicatorPlot = Schemas['IndicatorPlot'];
+export type IndicatorLog = Schemas['IndicatorLog'];
 
 type Query<Op extends keyof operations> = NonNullable<operations[Op]['parameters']['query']>;
 
@@ -79,6 +91,8 @@ export type ListOrdersParams = Query<'listOrders'>;
 export type ListFillsParams = Query<'listFills'>;
 export type SearchDocsParams = Query<'searchDocs'>;
 export type GetDocParams = NonNullable<operations['getDoc']['parameters']['query']>;
+export type ListScriptsParams = Query<'listScripts'>;
+export type IndicatorOutputParams = NonNullable<operations['getIndicatorOutput']['parameters']['query']>;
 
 /** A resource read with its `ETag`, the version `If-Match` refers to. */
 export type WithETag<T> = T & {
