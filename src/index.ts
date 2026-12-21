@@ -45,6 +45,7 @@ export {
 export type { Docs } from './resources/docs.js';
 export type { DrawingTools } from './resources/drawing-tools.js';
 export type { Drawings } from './resources/drawings.js';
+export type { IndicatorCatalog } from './resources/indicators.js';
 export type { Charts, Indicators, Layouts } from './resources/layouts.js';
 export type { Markets } from './resources/markets.js';
 export type { Scripts } from './resources/scripts.js';
