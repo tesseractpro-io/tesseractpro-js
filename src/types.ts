@@ -73,6 +73,8 @@ export type Script = Schemas['Script'];
 export type ScriptInput = Schemas['ScriptInput'];
 export type ScriptCreate = Schemas['ScriptCreate'];
 export type ScriptUpdate = Schemas['ScriptUpdate'];
+export type Indicator = Schemas['Indicator'];
+export type IndicatorPage = Schemas['IndicatorPage'];
 export type ChartIndicator = Schemas['ChartIndicator'];
 export type ChartIndicatorList = Schemas['ChartIndicatorList'];
 export type ChartIndicatorCreate = Schemas['ChartIndicatorCreate'];
@@ -92,6 +94,7 @@ export type ListFillsParams = Query<'listFills'>;
 export type SearchDocsParams = Query<'searchDocs'>;
 export type GetDocParams = NonNullable<operations['getDoc']['parameters']['query']>;
 export type ListScriptsParams = Query<'listScripts'>;
+export type ListIndicatorsParams = Query<'listIndicators'>;
 export type IndicatorOutputParams = NonNullable<operations['getIndicatorOutput']['parameters']['query']>;
 
 /** A resource read with its `ETag`, the version `If-Match` refers to. */

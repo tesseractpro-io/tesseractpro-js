@@ -94,6 +94,8 @@ Methods follow the operations of the [OpenAPI document](spec/openapi.yaml):
 | `tp.views.list()` | `GET /views` | `layouts:read` |
 | `tp.views.get(viewId)` (`'current'`: the chart the user used last) | `GET /views/{view_id}` | `layouts:read` |
 | `tp.views.setRange(viewId, { span })` | `PUT /views/{view_id}/range` | `layouts:write` |
+| `tp.views.addIndicator(viewId, { script_id, inputs }, { idempotencyKey })` | `POST /views/{view_id}/indicators` | `layouts:write` |
+| `tp.indicators.list({ query, limit })` | `GET /indicators` | `layouts:read` |
 | `tp.drawingTools.list()` | `GET /drawing-tools` | `drawings:read` |
 | `tp.drawings.list(layoutId, { market, timeframe, limit })` | `GET /layouts/{layout_id}/drawings` | `drawings:read` |
 | `tp.drawings.create(layoutId, drawing, { idempotencyKey })` | `POST /layouts/{layout_id}/drawings` | `drawings:write` |

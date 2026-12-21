@@ -1,10 +1,10 @@
-import type { RequestOptions, TesseractPro } from '../client.js';
-import type { View, ViewList, ViewRange } from '../types.js';
+import type { CreateOptions, RequestOptions, TesseractPro } from '../client.js';
+import type { ChartIndicator, ChartIndicatorCreate, View, ViewList, ViewRange } from '../types.js';
 
 /**
  * The charts open in the app: one view per browser tab, window or phone.
  * `'current'` names the view the user interacted with last. Scope
- * `layouts:read`; `setRange` needs `layouts:write`.
+ * `layouts:read`; `setRange` and `addIndicator` need `layouts:write`.
  */
 export class Views {
   readonly #client: TesseractPro;
@@ -30,6 +30,18 @@ export class Views {
    */
   async setRange(viewId: string, body: ViewRange, options?: RequestOptions): Promise<View> {
     return (await this.#client.request<View>({ method: 'PUT', path: `${viewPath(viewId)}/range`, body, options })).data;
+  }
+
+  /** Puts an indicator script on the view's chart (`addViewIndicator`); open apps show it at once. */
+  async addIndicator(viewId: string, body: ChartIndicatorCreate, options?: CreateOptions): Promise<ChartIndicator> {
+    return (
+      await this.#client.request<ChartIndicator>({
+        method: 'POST',
+        path: `${viewPath(viewId)}/indicators`,
+        body,
+        options,
+      })
+    ).data;
   }
 }
 

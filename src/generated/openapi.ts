@@ -264,6 +264,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/views/{view_id}/indicators": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put an indicator on a chart open in the app
+         * @description Puts an indicator script on the chart a view shows, the current one
+         *     with `current`, as `addIndicator` does with a layout and a chart.
+         *     Every open app showing the layout shows the indicator at once.
+         */
+        post: operations["addViewIndicator"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/indicators": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The indicators you can put on a chart
+         * @description The indicators you can put on a chart with `addIndicator`: the
+         *     built-in ones, your own scripts and those shared with you.
+         *     With `query`, only the indicators whose name and description hold
+         *     every word of it, the best match of the name first.
+         */
+        get: operations["listIndicators"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/layouts/{layout_id}/charts/{chart_id}/indicators": {
         parameters: {
             query?: never;
@@ -283,7 +328,7 @@ export interface paths {
          *     own scripts, a built-in indicator or one shared with you. It draws
          *     on the price when the script is an overlay, else in a pane of its
          *     own. `inputs` set the script's inputs by their `id` (see
-         *     `getScript`); the others keep their defaults. Open apps showing
+         *     `listIndicators`); the others keep their defaults. Open apps showing
          *     the layout show the indicator at once. The layout's version
          *     changes: its new `ETag` is in the answer.
          */
@@ -1533,10 +1578,46 @@ export interface components {
             /** @description The script's new TScript source, saved as a new revision. */
             source?: string;
         };
+        /** @description An indicator you can put on a chart. */
+        Indicator: {
+            /**
+             * Format: uuid
+             * @description The indicator's script, the `script_id` that `addIndicator` takes.
+             */
+            script_id: string;
+            /** @description The indicator's name. */
+            name: string;
+            /** @description What the indicator shows; empty when its author gives none. */
+            description: string;
+            /**
+             * @description `built_in` for an indicator by Tesseract Pro, `own` for one of your scripts, `shared` for one another user published or shared with you.
+             * @enum {string}
+             */
+            source: "built_in" | "own" | "shared";
+            /** @description The indicator draws on the price, not in a pane of its own. */
+            overlay: boolean;
+            /** @description The indicator reads recorded trades and draws nothing on a market without them (`MarketCapabilities.trades`). */
+            order_flow: boolean;
+            /** @description The indicator's inputs with their defaults. */
+            inputs: components["schemas"]["ScriptInput"][];
+        };
+        /** @description A page of indicators. */
+        IndicatorPage: {
+            /** @description The indicators of this page, the best match first, then the built-in ones, then by name. */
+            data: components["schemas"]["Indicator"][];
+            next_cursor: components["schemas"]["NextCursor"];
+        };
         /** @description An indicator on a chart. */
         ChartIndicator: {
             /** @description The indicator's id on its layout. */
             id: string;
+            /**
+             * Format: uuid
+             * @description The layout the indicator is on.
+             */
+            layout_id: string;
+            /** @description The chart the indicator is on. */
+            chart_id: components["schemas"]["ChartId"];
             /**
              * Format: uuid
              * @description The script the indicator runs.
@@ -2874,6 +2955,99 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["ViewNotFound"];
             422: components["responses"]["Unprocessable"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    addViewIndicator: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes a retried `POST` safe; see Writes. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description The view's id (`View.id`), or `current` for the view the user interacted with last. */
+                view_id: components["parameters"]["ViewId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "script_id": "2b7d4c1e-9f3a-4e6b-8c2d-1a5f7e9b3c4d",
+                 *       "inputs": {
+                 *         "input_0": 21
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["ChartIndicatorCreate"];
+            };
+        };
+        responses: {
+            /** @description The indicator on the chart. */
+            201: {
+                headers: {
+                    "Request-Id": components["headers"]["Request-Id"];
+                    ETag: components["headers"]["ETag"];
+                    Location: components["headers"]["Location"];
+                    "Idempotent-Replayed": components["headers"]["Idempotent-Replayed"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChartIndicator"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            402: components["responses"]["PlanRequired"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ViewNotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listIndicators: {
+        parameters: {
+            query?: {
+                /** @description Words to search for, such as `volume profile`; upper and lower case are the same. */
+                query?: string;
+                /** @description Items per page. */
+                limit?: components["parameters"]["Limit"];
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of indicators. */
+            200: {
+                headers: {
+                    "Request-Id": components["headers"]["Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IndicatorPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            402: components["responses"]["PlanRequired"];
+            403: components["responses"]["Forbidden"];
             429: components["responses"]["RateLimited"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
