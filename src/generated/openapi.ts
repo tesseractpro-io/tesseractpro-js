@@ -183,6 +183,87 @@ export interface paths {
         patch: operations["updateChart"];
         trace?: never;
     };
+    "/views": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The charts open in the app
+         * @description One view per browser tab, window or phone that shows the app: the
+         *     layout and the chart it shows (the focused one when the layout holds
+         *     several), that chart's market, timeframe and the bars on screen.
+         *     The current view comes first: the one the user interacted with last
+         *     (focus, click, scroll, key). A view ends within two minutes of its
+         *     tab closing; nothing is kept once it is gone.
+         */
+        get: operations["listViews"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/views/{view_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One chart open in the app
+         * @description A view by its id, or the current view with `current`: the chart the
+         *     user interacted with last. The bars on screen run from
+         *     `visible_start` to `visible_end`; `listCandles` with `start` at
+         *     `visible_start` and `end` just after `visible_end` reads them.
+         */
+        get: operations["getView"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/views/{view_id}/range": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Zoom and scroll a chart open in the app
+         * @description Shows a time range on the view's chart, live in that tab only, as if
+         *     the user zoomed and scrolled there; other tabs stay as they are.
+         *     Give `span` for the newest bars (`2W`: the last two
+         *     weeks, following new bars), `span` and `end` for the span ending at
+         *     `end`, `start` and `end` for exactly that range, `start` alone for
+         *     everything since `start`, or `end` alone to keep the zoom and scroll
+         *     so that `end` is the last bar on screen. Spans count calendar time,
+         *     so two weeks of a market that closes at weekends hold ten trading
+         *     days.
+         *
+         *     The answer is the view as its tab reports it with the range applied
+         *     (`200`). When the tab has not confirmed within five seconds, the
+         *     answer is the view as it was (`202`): the tab applies the range when
+         *     it can. Repeating the request shows the same range again.
+         */
+        put: operations["setChartView"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/drawing-tools": {
         parameters: {
             query?: never;
@@ -626,7 +707,7 @@ export interface components {
          * @description Stable error code. New codes may be added within v1.
          * @enum {string}
          */
-        ProblemCode: "invalid-request" | "unauthenticated" | "invalid-api-key" | "api-key-expired" | "plan-required" | "insufficient-scope" | "api-key-blocked" | "api-access-suspended" | "account-blocked" | "not-found" | "trades-not-recorded" | "idempotency-in-progress" | "precondition-failed" | "validation-failed" | "unsupported-timeframe" | "idempotency-key-reused" | "rate-limited" | "internal" | "unavailable" | "order-rejected" | "idempotency-key-required" | "trading-suspended" | "trading-account-disabled" | "trading-disabled";
+        ProblemCode: "invalid-request" | "unauthenticated" | "invalid-api-key" | "api-key-expired" | "plan-required" | "insufficient-scope" | "api-key-blocked" | "api-access-suspended" | "account-blocked" | "not-found" | "trades-not-recorded" | "no-open-view" | "idempotency-in-progress" | "precondition-failed" | "validation-failed" | "unsupported-timeframe" | "idempotency-key-reused" | "rate-limited" | "internal" | "unavailable" | "order-rejected" | "idempotency-key-required" | "trading-suspended" | "trading-account-disabled" | "trading-disabled";
         /** @description One invalid field of a request body. */
         FieldError: {
             /** @description JSON path of the field (`points`, `points[1].price`, `constants.width`). */
@@ -905,8 +986,9 @@ export interface components {
              */
             layout_id: string;
             /**
-             * @description The chart's own market; `null` when the chart follows the market
-             *     selected in the app, which is not stored with the layout.
+             * @description The market the chart shows: its own, else the layout's market (the
+             *     one last selected in the app on this layout); `null` when the
+             *     layout has no market saved yet.
              */
             market: components["schemas"]["MarketId"] | null;
             /** @description `null` when the chart's timeframe cannot be written in the public form (below one second). */
@@ -923,6 +1005,86 @@ export interface components {
             market?: components["schemas"]["MarketId"];
             /** @description The timeframe the chart shows from now on. */
             timeframe?: components["schemas"]["Timeframe"];
+        };
+        /**
+         * @description A chart open in the app: one browser tab, window or phone showing
+         *     the app.
+         */
+        View: {
+            /**
+             * @description The view's id, for as long as its tab stays open.
+             * @example v-8Kq2mZ4tW1
+             */
+            id: string;
+            /**
+             * @description The browser and operating system of the tab, to tell views apart.
+             * @example Chrome on macOS
+             * @example Safari on iOS
+             */
+            label: string;
+            /**
+             * @description Whether the app runs on a computer or a phone. An open set; new values may appear within v1.
+             * @example desktop
+             * @example phone
+             */
+            device: string;
+            /**
+             * @description The view the user interacted with last (focus, click, scroll,
+             *     key): the chart the user means by "my chart". At most one view is
+             *     current.
+             */
+            current: boolean;
+            /** @description The layout the tab shows; `null` before it shows one. */
+            layout_id: string | null;
+            /** @description The chart the tab shows, the focused one when the layout holds several; `null` before it shows one. */
+            chart_id: components["schemas"]["ChartId"] | null;
+            /** @description The market the chart shows. */
+            market: components["schemas"]["MarketId"] | null;
+            /** @description `null` when the chart's timeframe cannot be written in the public form (below one second). */
+            timeframe: components["schemas"]["Timeframe"] | null;
+            /** @description Open time of the first bar on screen, epoch ms; `null` before the chart shows bars. */
+            visible_start: number | null;
+            /** @description Open time of the last bar on screen, epoch ms; `null` before the chart shows bars. */
+            visible_end: number | null;
+            /** @description The newest bar is on screen and the chart follows new bars. */
+            live: boolean;
+            /**
+             * Format: date-time
+             * @description When the tab opened.
+             */
+            opened_at: string;
+            /** @description When the user last interacted with the tab; `null` while the user has not interacted with it since it opened. */
+            last_active_at: string | null;
+        };
+        /** @description Every chart open in the app, the current one first. */
+        ViewList: {
+            /** @description The open views, the current one first, then by when the user last interacted with them. */
+            data: components["schemas"]["View"][];
+        };
+        /**
+         * @description The time range to show. One of: `span`; `span` and `end`; `start`
+         *     and `end`; `start`; `end`.
+         */
+        ViewRange: {
+            /**
+             * @description How much time to show, ending at `end` or, without it, at the
+             *     newest bar: a count and a unit, `m` minutes, `h` hours, `D` days,
+             *     `W` weeks, `M` months, `Y` years (`90m`, `12h`, `5D`, `2W`, `3M`,
+             *     `1Y`). Not with `start`.
+             * @example 2W
+             * @example 3M
+             */
+            span?: string;
+            /**
+             * Format: int64
+             * @description The first time to show, epoch ms; at most now. Without `end`, everything up to the newest bar.
+             */
+            start?: number;
+            /**
+             * Format: int64
+             * @description The last time to show, epoch ms; at most now. Alone, the zoom stays and the chart scrolls to it.
+             */
+            end?: number;
         };
         /** @description A tool drawings are made with. */
         DrawingTool: {
@@ -1515,6 +1677,20 @@ export interface components {
             };
         };
         /**
+         * @description `not-found`: no open view has this id (its tab was closed, or it
+         *     never existed). `no-open-view`: `current` was asked for and the user
+         *     has no chart open in the app.
+         */
+        ViewNotFound: {
+            headers: {
+                "Request-Id": components["headers"]["Request-Id"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
          * @description The first request with this `Idempotency-Key` is still running.
          *     Code `idempotency-in-progress`.
          */
@@ -1662,6 +1838,8 @@ export interface components {
         LayoutId: string;
         /** @description The chart's id within its layout (`Chart.id`). */
         ChartId: components["schemas"]["ChartId"];
+        /** @description The view's id (`View.id`), or `current` for the view the user interacted with last. */
+        ViewId: string;
         DrawingId: string;
         /** @description Items per page. */
         Limit: number;
@@ -2085,6 +2263,128 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listViews: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every open view, the current one first. */
+            200: {
+                headers: {
+                    "Request-Id": components["headers"]["Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            402: components["responses"]["PlanRequired"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The view's id (`View.id`), or `current` for the view the user interacted with last. */
+                view_id: components["parameters"]["ViewId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The view. */
+            200: {
+                headers: {
+                    "Request-Id": components["headers"]["Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["View"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            402: components["responses"]["PlanRequired"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ViewNotFound"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    setChartView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The view's id (`View.id`), or `current` for the view the user interacted with last. */
+                view_id: components["parameters"]["ViewId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "span": "2W"
+                 *     }
+                 */
+                "application/json": components["schemas"]["ViewRange"];
+            };
+        };
+        responses: {
+            /** @description The view with the range applied. */
+            200: {
+                headers: {
+                    "Request-Id": components["headers"]["Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["View"];
+                };
+            };
+            /** @description The range was sent; the tab has not confirmed it yet. The view as it was. */
+            202: {
+                headers: {
+                    "Request-Id": components["headers"]["Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["View"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            402: components["responses"]["PlanRequired"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ViewNotFound"];
             422: components["responses"]["Unprocessable"];
             429: components["responses"]["RateLimited"];
             500: components["responses"]["Internal"];

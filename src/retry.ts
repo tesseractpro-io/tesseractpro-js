@@ -5,11 +5,11 @@ const MAX_DELAY_MS = 8_000;
 /** A `Retry-After` longer than this is not waited for; the error is thrown instead. */
 export const MAX_RETRY_AFTER_MS = 60_000;
 
-export type RetryMethod = 'GET' | 'POST' | 'PATCH' | 'DELETE';
+export type RetryMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 /**
  * Whether a request may be sent again after `cause`.
- * GET and DELETE are idempotent; every POST carries an `Idempotency-Key`, so the
+ * GET, PUT and DELETE are idempotent; every POST carries an `Idempotency-Key`, so the
  * server replays it instead of repeating it. A PATCH is retried only when the
  * server refused it (429, 503), never after a lost response.
  */

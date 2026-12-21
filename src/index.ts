@@ -47,6 +47,7 @@ export type { Drawings } from './resources/drawings.js';
 export type { Charts, Layouts } from './resources/layouts.js';
 export type { Markets } from './resources/markets.js';
 export type { Fills, Orders, Positions, Trading, TradingAccounts } from './resources/trading.js';
+export type { Views } from './resources/views.js';
 export { estimatedLiquidationPrice, quantityFromAmount, requiredMargin, roundToTick } from './sizing.js';
 export {
   isTimeframe,
