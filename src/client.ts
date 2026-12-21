@@ -5,6 +5,7 @@ import { Drawings } from './resources/drawings.js';
 import { Layouts } from './resources/layouts.js';
 import { Markets } from './resources/markets.js';
 import { Trading } from './resources/trading.js';
+import { Views } from './resources/views.js';
 import { isRetryable, type RetryMethod, retryDelay, sleep } from './retry.js';
 import type { Me, RealtimeToken } from './types.js';
 import { VERSION } from './version.js';
@@ -89,6 +90,7 @@ export class TesseractPro {
   readonly maxRetries: number;
   readonly markets: Markets;
   readonly layouts: Layouts;
+  readonly views: Views;
   readonly drawingTools: DrawingTools;
   readonly drawings: Drawings;
   readonly trading: Trading;
@@ -117,6 +119,7 @@ export class TesseractPro {
     this.#fetch = options.fetch ?? globalThis.fetch.bind(globalThis);
     this.markets = new Markets(this);
     this.layouts = new Layouts(this);
+    this.views = new Views(this);
     this.drawingTools = new DrawingTools(this);
     this.drawings = new Drawings(this);
     this.trading = new Trading(this);
