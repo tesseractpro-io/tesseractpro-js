@@ -101,6 +101,9 @@ Methods follow the operations of the [OpenAPI document](spec/openapi.yaml):
 | `tp.drawings.update(drawingId, changes, { ifMatch })` | `PATCH /drawings/{drawing_id}` | `drawings:write` |
 | `tp.drawings.delete(drawingId, { ifMatch })` | `DELETE /drawings/{drawing_id}` | `drawings:write` |
 | `tp.createRealtimeToken()` | `POST /realtime/token` | any |
+| `tp.docs.search(query, { book, language, limit })` | `GET /docs/search` | any |
+| `tp.docs.get(book, { path, language })` | `GET /docs/{book}/page` | any |
+| `tp.scripts.check(source)` | `POST /scripts/check` | `scripts:read` |
 
 Request and response types are exported by name (`Market`, `Candle`, `Drawing`,
 `DrawingCreate`, `Order`, `OrderCreate`, …), generated from the spec.

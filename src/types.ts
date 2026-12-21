@@ -59,6 +59,14 @@ export type CancelledOrders = Schemas['CancelledOrders'];
 export type Fill = Schemas['Fill'];
 export type FillPage = Schemas['FillPage'];
 export type OrderRejectReason = Schemas['OrderRejectReason'];
+export type DocBook = Schemas['DocBook'];
+export type DocPath = Schemas['DocPath'];
+export type DocHit = Schemas['DocHit'];
+export type DocHitList = Schemas['DocHitList'];
+export type DocPage = Schemas['DocPage'];
+export type ScriptCheckRequest = Schemas['ScriptCheckRequest'];
+export type ScriptCheck = Schemas['ScriptCheck'];
+export type ScriptDiagnostic = Schemas['ScriptDiagnostic'];
 
 type Query<Op extends keyof operations> = NonNullable<operations[Op]['parameters']['query']>;
 
@@ -69,6 +77,8 @@ export type ListLayoutsParams = Query<'listLayouts'>;
 export type ListDrawingsParams = Query<'listDrawings'>;
 export type ListOrdersParams = Query<'listOrders'>;
 export type ListFillsParams = Query<'listFills'>;
+export type SearchDocsParams = Query<'searchDocs'>;
+export type GetDocParams = NonNullable<operations['getDoc']['parameters']['query']>;
 
 /** A resource read with its `ETag`, the version `If-Match` refers to. */
 export type WithETag<T> = T & {

@@ -651,6 +651,88 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/docs/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search the documentation
+         * @description Searches the Tesseract Pro documentation: the user manual (`manual`),
+         *     the TScript handbook with its reference and cookbook (`tscript`) and
+         *     this API's documentation (`api`), the books the app shows under
+         *     Docs. Each page that matches is listed once, at its best section,
+         *     the best match first; read it with `getDoc`.
+         *
+         *     Pages are searched as read in `language`, else in the language the
+         *     user reads the app in (English where a page has no current
+         *     translation), and in English, since a query may be in either.
+         */
+        get: operations["searchDocs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/docs/{book}/page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A page of the documentation
+         * @description One page of a book as Markdown, in `language`, else in the language
+         *     the user reads the app in; in English when the page has no current
+         *     translation (`language` in the answer says which). Without `path`,
+         *     the book's start page. Links between pages are app paths such as
+         *     `/docs/tscript/reference/ta#ta.rsi`: the book (`tscript`), then the
+         *     page's `path` (`reference/ta`), then a section.
+         */
+        get: operations["getDoc"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/scripts/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check a TScript script
+         * @description Checks a TScript script the way the app's script editor does:
+         *     parses and compiles it and reports every error, warning and note
+         *     with its line and column (both from 1). The script does not run
+         *     and is not saved: a check changes nothing, so a retry needs no
+         *     `Idempotency-Key`. `ok` is `true` when the script has no errors.
+         *
+         *     Libraries the script imports are resolved as when it is saved: an
+         *     import of a library that does not exist, or that the user may not
+         *     use, is an error on its line. The script checks budget is
+         *     `RateLimits.script_checks_per_minute`.
+         */
+        post: operations["checkScript"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -719,7 +801,7 @@ export interface components {
          * @description A permission of an API key. A write scope includes the read scope of the same things.
          * @enum {string}
          */
-        Scope: "market:read" | "layouts:read" | "layouts:write" | "drawings:read" | "drawings:write" | "trading:read" | "trading:write";
+        Scope: "market:read" | "layouts:read" | "layouts:write" | "drawings:read" | "drawings:write" | "trading:read" | "trading:write" | "scripts:read";
         /**
          * @description Integer multiple and unit; see Conventions.
          * @example 1m
@@ -810,6 +892,12 @@ export interface components {
              *     keys together get twice this.
              */
             orders_per_minute?: number;
+            /**
+             * @description Script checks (`checkScript`) per minute, per key; present for
+             *     keys with `scripts:read`. They do not count as writes. All of the
+             *     account's keys together get twice this.
+             */
+            script_checks_per_minute?: number;
         };
         /** @description A market whose prices the charts show. */
         Market: {
@@ -1130,6 +1218,95 @@ export interface components {
         DrawingToolList: {
             /** @description The built-in tools, then the owner's TScript drawing tools. */
             data: components["schemas"]["DrawingTool"][];
+        };
+        /**
+         * @description A book of the documentation: `manual` (the user manual), `tscript` (the TScript handbook, its reference and cookbook) or `api` (this API).
+         * @enum {string}
+         */
+        DocBook: "manual" | "tscript" | "api";
+        /**
+         * @description A page's path in its book, as in its app path `/docs/<book>/<path>`.
+         * @example reference/ta
+         * @example guides/getting-started
+         * @example add-an-indicator
+         */
+        DocPath: string;
+        /** @description A page that matches a search, at the section that matches best. */
+        DocHit: {
+            book: components["schemas"]["DocBook"];
+            path: components["schemas"]["DocPath"];
+            /** @description The language of the text that matched, `en` for the English page. */
+            language: string;
+            /** @description The page's title. */
+            title: string;
+            /** @description The anchor of the section that matches best; `null` for the top of the page. */
+            section: string | null;
+            /** @description The heading of that section; `null` for the top of the page. */
+            heading: string | null;
+            /**
+             * Format: uri
+             * @description Where the app shows the page, at that section.
+             */
+            url: string;
+            /** @description The section's text around the first word found, at most about 200 characters. */
+            snippet: string;
+        };
+        /** @description The pages that match a search. */
+        DocHitList: {
+            /** @description The pages, the best match first; empty when nothing matches. */
+            data: components["schemas"]["DocHit"][];
+        };
+        /** @description A page of the documentation. */
+        DocPage: {
+            book: components["schemas"]["DocBook"];
+            path: components["schemas"]["DocPath"];
+            /** @description The language the page is in, `en` where it has no current translation. */
+            language: string;
+            /** @description The page's title. */
+            title: string;
+            /** @description The page's first sentence; empty on pages without one. */
+            lead: string;
+            /**
+             * Format: uri
+             * @description Where the app shows the page.
+             */
+            url: string;
+            /**
+             * @description The page's text as Markdown, without its title and lead. Links
+             *     to other pages are app paths (`/docs/<book>/<path>#<section>`);
+             *     screenshots are left out.
+             */
+            markdown: string;
+        };
+        /** @description A script to check. */
+        ScriptCheckRequest: {
+            /** @description The script's TScript source. */
+            source: string;
+        };
+        /** @description What checking a script found. */
+        ScriptCheck: {
+            /** @description `true` when the script has no errors: it compiles and can be saved and added to a chart. */
+            ok: boolean;
+            /** @description The errors, warnings and notes, in the order the check found them; empty for a clean script. */
+            diagnostics: components["schemas"]["ScriptDiagnostic"][];
+        };
+        /** @description An error, warning or note on a part of a script. */
+        ScriptDiagnostic: {
+            /**
+             * @description `error` keeps the script from compiling; `warning` and `info` do not.
+             * @enum {string}
+             */
+            severity: "error" | "warning" | "info";
+            /** @description The line where the part starts, from 1. */
+            line: number;
+            /** @description The column where the part starts, from 1, in characters. */
+            column: number;
+            /** @description The line where the part ends. */
+            end_line: number;
+            /** @description The column just after the part's last character. */
+            end_column: number;
+            /** @description What is wrong, in English. */
+            message: string;
         };
         /** @description A point of a drawing on the chart. */
         Point: {
@@ -1858,6 +2035,12 @@ export interface components {
         /** @description A paper trading account of the caller (`TradingAccount.id`). */
         AccountId: string;
         OrderId: string;
+        /**
+         * @description The language to read in, a language code such as `nl` or `pt-BR`
+         *     (the app's languages; any other reads in English). Without it, the
+         *     language the user reads the app in.
+         */
+        DocLanguage: string;
     };
     requestBodies: never;
     headers: {
@@ -3343,6 +3526,136 @@ export interface operations {
             402: components["responses"]["PlanRequired"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    searchDocs: {
+        parameters: {
+            query: {
+                /** @description The words to find, such as `relative strength index` or `ta.rsi`. */
+                query: string;
+                /** @description Only this book; every book without it. */
+                book?: components["schemas"]["DocBook"];
+                /**
+                 * @description The language to read in, a language code such as `nl` or `pt-BR`
+                 *     (the app's languages; any other reads in English). Without it, the
+                 *     language the user reads the app in.
+                 */
+                language?: components["parameters"]["DocLanguage"];
+                /** @description Pages at most. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pages that match, the best first. */
+            200: {
+                headers: {
+                    "Request-Id": components["headers"]["Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocHitList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            402: components["responses"]["PlanRequired"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getDoc: {
+        parameters: {
+            query?: {
+                /** @description The page's path in the book (`DocHit.path`); the start page without it. */
+                path?: components["schemas"]["DocPath"];
+                /**
+                 * @description The language to read in, a language code such as `nl` or `pt-BR`
+                 *     (the app's languages; any other reads in English). Without it, the
+                 *     language the user reads the app in.
+                 */
+                language?: components["parameters"]["DocLanguage"];
+            };
+            header?: never;
+            path: {
+                /** @description The book. */
+                book: components["schemas"]["DocBook"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The page. */
+            200: {
+                headers: {
+                    "Request-Id": components["headers"]["Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            402: components["responses"]["PlanRequired"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    checkScript: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "source": "//@version=6\nindicator(\"RSI bands\")\nr = ta.rsi(close, 14)\nplot(r, \"RSI\")\nhline(70)\nhline(30)\n"
+                 *     }
+                 */
+                "application/json": components["schemas"]["ScriptCheckRequest"];
+            };
+        };
+        responses: {
+            /** @description What the check found. */
+            200: {
+                headers: {
+                    "Request-Id": components["headers"]["Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScriptCheck"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            402: components["responses"]["PlanRequired"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["RateLimited"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
