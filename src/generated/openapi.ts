@@ -264,6 +264,130 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/views/{view_id}/indicators": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put an indicator on a chart open in the app
+         * @description Puts an indicator script on the chart a view shows, the current one
+         *     with `current`, as `addIndicator` does with a layout and a chart.
+         *     Every open app showing the layout shows the indicator at once.
+         */
+        post: operations["addViewIndicator"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/indicators": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The indicators you can put on a chart
+         * @description The indicators you can put on a chart with `addIndicator`: the
+         *     built-in ones, your own scripts and those shared with you.
+         *     With `query`, only the indicators whose name and description hold
+         *     every word of it, the best match of the name first.
+         */
+        get: operations["listIndicators"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/layouts/{layout_id}/charts/{chart_id}/indicators": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The indicators on a chart
+         * @description The indicators on one chart of a layout, the scripts they run and their inputs.
+         */
+        get: operations["listChartIndicators"];
+        put?: never;
+        /**
+         * Put an indicator on a chart
+         * @description Puts an indicator script on one chart of a layout: one of your
+         *     own scripts, a built-in indicator or one shared with you. It draws
+         *     on the price when the script is an overlay, else in a pane of its
+         *     own. `inputs` set the script's inputs by their `id` (see
+         *     `listIndicators`); the others keep their defaults. Open apps showing
+         *     the layout show the indicator at once. The layout's version
+         *     changes: its new `ETag` is in the answer.
+         */
+        post: operations["addIndicator"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/layouts/{layout_id}/charts/{chart_id}/indicators/{indicator_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Take an indicator off a chart
+         * @description Takes an indicator off a chart; the script stays saved. Open apps
+         *     showing the layout drop it at once. The layout's new `ETag` is in
+         *     the answer.
+         */
+        delete: operations["removeIndicator"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/layouts/{layout_id}/charts/{chart_id}/indicators/{indicator_id}/output": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What an indicator draws
+         * @description Runs an indicator of a chart over the chart's market and timeframe
+         *     and answers its plots on the newest `bars` bars, with what the
+         *     script logged. A script that does not compile or stops with an
+         *     error while it runs answers `ok: false` with the `error` the chart
+         *     shows: read it to fix the script. Use this to check that an
+         *     indicator works after you put it on a chart or changed its script.
+         *     A run spends the script checks budget
+         *     (`RateLimits.script_checks_per_minute`).
+         */
+        get: operations["getIndicatorOutput"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/drawing-tools": {
         parameters: {
             query?: never;
@@ -733,6 +857,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/scripts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Your scripts
+         * @description The TScript scripts you wrote, the most recently changed first:
+         *     your indicators and libraries, as the app's script editor lists
+         *     them. Scripts of other people you use are not listed.
+         */
+        get: operations["listScripts"];
+        put?: never;
+        /**
+         * Save a new script
+         * @description Saves a new TScript script as the script editor does: an
+         *     indicator, or a library when it declares `library()`. Its inputs
+         *     and plots are read from the source. A script that does not
+         *     compile is saved too, as a draft the editor shows, but it does not
+         *     run on a chart: check it with `checkScript` first. A script that
+         *     imports a library that does not exist or is not shared with you is
+         *     refused (`validation-failed` on `source`). Open apps list the new
+         *     script at once.
+         */
+        post: operations["createScript"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/scripts/{script_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One of your scripts
+         * @description One of the scripts you wrote, with its source and its inputs.
+         */
+        get: operations["getScript"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change one of your scripts
+         * @description Changes the name, the description or the source of a script you
+         *     wrote, as saving in the script editor does: a new source is a new
+         *     revision, and indicators of the script on charts run it from now
+         *     on. A source that does not compile is saved too; check it with
+         *     `checkScript` first. Open apps show the change at once.
+         */
+        patch: operations["updateScript"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -801,7 +986,7 @@ export interface components {
          * @description A permission of an API key. A write scope includes the read scope of the same things.
          * @enum {string}
          */
-        Scope: "market:read" | "layouts:read" | "layouts:write" | "drawings:read" | "drawings:write" | "trading:read" | "trading:write" | "scripts:read";
+        Scope: "market:read" | "layouts:read" | "layouts:write" | "drawings:read" | "drawings:write" | "trading:read" | "trading:write" | "scripts:read" | "scripts:write";
         /**
          * @description Integer multiple and unit; see Conventions.
          * @example 1m
@@ -893,8 +1078,9 @@ export interface components {
              */
             orders_per_minute?: number;
             /**
-             * @description Script checks (`checkScript`) per minute, per key; present for
-             *     keys with `scripts:read`. They do not count as writes. All of the
+             * @description Script checks (`checkScript`) and indicator runs
+             *     (`getIndicatorOutput`) per minute, per key; present for keys with
+             *     `scripts:read`. They do not count as reads or writes. All of the
              *     account's keys together get twice this.
              */
             script_checks_per_minute?: number;
@@ -1306,6 +1492,202 @@ export interface components {
             /** @description The column just after the part's last character. */
             end_column: number;
             /** @description What is wrong, in English. */
+            message: string;
+        };
+        /** @description One of your scripts. */
+        ScriptSummary: {
+            /**
+             * Format: uuid
+             * @description The script's id.
+             */
+            id: string;
+            /** @description The script's name, as the script editor lists it. */
+            name: string;
+            /** @description What the script does, in your words; empty when not given. */
+            description: string;
+            /**
+             * @description `indicator`, `library` for a script that declares `library()`, or `tool` for a drawing tool made in the script editor.
+             * @enum {string}
+             */
+            type: "indicator" | "library" | "tool";
+            /** @description The indicator draws on the price, not in a pane of its own. */
+            overlay: boolean;
+            /** @description The number of the script's latest revision; every new source is a new one. */
+            revision: number;
+            /**
+             * Format: date-time
+             * @description When the script was created.
+             */
+            created_at: string;
+            /**
+             * Format: date-time
+             * @description When the script last changed.
+             */
+            updated_at: string;
+        };
+        /** @description A page of your scripts. */
+        ScriptPage: {
+            /** @description The scripts of this page, the most recently changed first. */
+            data: components["schemas"]["ScriptSummary"][];
+            next_cursor: components["schemas"]["NextCursor"];
+        };
+        /** @description One of your scripts, with its source and its inputs. */
+        Script: components["schemas"]["ScriptSummary"] & {
+            /** @description The script's TScript source, as last saved. */
+            source: string;
+            /** @description The script's inputs, as compiled from the source when it was saved; empty for a script that did not compile. */
+            inputs: components["schemas"]["ScriptInput"][];
+        };
+        /** @description An input of a script, a setting of its indicators. */
+        ScriptInput: {
+            /**
+             * @description The input's id, the key of its value in an indicator's `inputs`.
+             * @example input_0
+             */
+            id: string;
+            /** @description The input's title in the indicator's settings. */
+            title: string;
+            /** @description The input's type: `int`, `float`, `bool`, `string`, `color`, `source`, `timeframe`, `symbol`, `session` and others. */
+            type: string;
+            /** @description The value the input has unless an indicator sets it. */
+            default: unknown;
+            /** @description The smallest value of a number input; absent for no bound. */
+            min?: number;
+            /** @description The largest value of a number input; absent for no bound. */
+            max?: number;
+            /** @description The step of a number input; absent when not set. */
+            step?: number;
+            /** @description The values the input allows; absent when any value of its type is allowed. */
+            options?: string[];
+        };
+        /** @description A new script. */
+        ScriptCreate: {
+            /** @description The script's name. */
+            name: string;
+            /** @description What the script does. */
+            description?: string;
+            /** @description The script's TScript source. */
+            source: string;
+        };
+        /** @description Changes to a script; fields left out keep their value. Set at least one. */
+        ScriptUpdate: {
+            /** @description The script's new name. */
+            name?: string;
+            /** @description The script's new description. */
+            description?: string;
+            /** @description The script's new TScript source, saved as a new revision. */
+            source?: string;
+        };
+        /** @description An indicator you can put on a chart. */
+        Indicator: {
+            /**
+             * Format: uuid
+             * @description The indicator's script, the `script_id` that `addIndicator` takes.
+             */
+            script_id: string;
+            /** @description The indicator's name. */
+            name: string;
+            /** @description What the indicator shows; empty when its author gives none. */
+            description: string;
+            /**
+             * @description `built_in` for an indicator by Tesseract Pro, `own` for one of your scripts, `shared` for one another user published or shared with you.
+             * @enum {string}
+             */
+            source: "built_in" | "own" | "shared";
+            /** @description The indicator draws on the price, not in a pane of its own. */
+            overlay: boolean;
+            /** @description The indicator reads recorded trades and draws nothing on a market without them (`MarketCapabilities.trades`). */
+            order_flow: boolean;
+            /** @description The indicator's inputs with their defaults. */
+            inputs: components["schemas"]["ScriptInput"][];
+        };
+        /** @description A page of indicators. */
+        IndicatorPage: {
+            /** @description The indicators of this page, the best match first, then the built-in ones, then by name. */
+            data: components["schemas"]["Indicator"][];
+            next_cursor: components["schemas"]["NextCursor"];
+        };
+        /** @description An indicator on a chart. */
+        ChartIndicator: {
+            /** @description The indicator's id on its layout. */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The layout the indicator is on.
+             */
+            layout_id: string;
+            /** @description The chart the indicator is on. */
+            chart_id: components["schemas"]["ChartId"];
+            /**
+             * Format: uuid
+             * @description The script the indicator runs.
+             */
+            script_id: string;
+            /** @description The indicator draws on the price, not in a pane of its own. */
+            overlay: boolean;
+            /** @description The inputs the indicator sets, by input id; the others have their default. */
+            inputs: {
+                [key: string]: unknown;
+            };
+        };
+        /** @description The indicators on a chart. */
+        ChartIndicatorList: {
+            /** @description The indicators, those on the price first, each group in the order they were added. */
+            data: components["schemas"]["ChartIndicator"][];
+        };
+        /** @description An indicator to put on a chart. */
+        ChartIndicatorCreate: {
+            /**
+             * Format: uuid
+             * @description An indicator script you may use (one of yours, a built-in one or one shared with you).
+             */
+            script_id: string;
+            /** @description Values of the script's inputs by input id (`ScriptInput.id`), at most 64; the others keep their default. */
+            inputs?: {
+                [key: string]: unknown;
+            };
+        };
+        /** @description What an indicator draws on the newest bars of its chart, or why it does not run. */
+        IndicatorOutput: {
+            /** @description The indicator. */
+            indicator_id: string;
+            /**
+             * Format: uuid
+             * @description The script it runs.
+             */
+            script_id: string;
+            market: components["schemas"]["MarketId"];
+            timeframe: components["schemas"]["Timeframe"];
+            /** @description The indicator ran; `false` with `error` when it did not. */
+            ok: boolean;
+            /** @description Why the indicator did not run (a compile error, or an error while it ran), as the chart shows it; `null` when it ran. */
+            error: string | null;
+            /** @description The opening times of the bars, oldest first, epoch milliseconds; empty when it did not run. */
+            time: number[];
+            /** @description The indicator's plots, in the order the script declares them. */
+            plots: components["schemas"]["IndicatorPlot"][];
+            /** @description The last 50 messages the script logged over the run. */
+            logs: components["schemas"]["IndicatorLog"][];
+        };
+        /** @description One plot of an indicator. */
+        IndicatorPlot: {
+            /** @description The plot's id in the script's output. */
+            id: string;
+            /** @description The plot's title; empty when the script gives none. */
+            title: string;
+            /** @description The plot's value on each bar of `time`; `null` where it has none. */
+            values: (number | null)[];
+        };
+        /** @description A message a script logged. */
+        IndicatorLog: {
+            /**
+             * Format: int64
+             * @description The opening time of the bar it was logged on, epoch milliseconds.
+             */
+            time: number;
+            /** @description `info`, `warn` or `error`. */
+            level: string;
+            /** @description The message. */
             message: string;
         };
         /** @description A point of a drawing on the chart. */
@@ -2041,6 +2423,10 @@ export interface components {
          *     language the user reads the app in.
          */
         DocLanguage: string;
+        /** @description One of your scripts (`Script.id`). */
+        ScriptId: string;
+        /** @description An indicator on the chart (`ChartIndicator.id`). */
+        IndicatorId: string;
     };
     requestBodies: never;
     headers: {
@@ -2569,6 +2955,275 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["ViewNotFound"];
             422: components["responses"]["Unprocessable"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    addViewIndicator: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes a retried `POST` safe; see Writes. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description The view's id (`View.id`), or `current` for the view the user interacted with last. */
+                view_id: components["parameters"]["ViewId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "script_id": "2b7d4c1e-9f3a-4e6b-8c2d-1a5f7e9b3c4d",
+                 *       "inputs": {
+                 *         "input_0": 21
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["ChartIndicatorCreate"];
+            };
+        };
+        responses: {
+            /** @description The indicator on the chart. */
+            201: {
+                headers: {
+                    "Request-Id": components["headers"]["Request-Id"];
+                    ETag: components["headers"]["ETag"];
+                    Location: components["headers"]["Location"];
+                    "Idempotent-Replayed": components["headers"]["Idempotent-Replayed"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChartIndicator"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            402: components["responses"]["PlanRequired"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ViewNotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listIndicators: {
+        parameters: {
+            query?: {
+                /** @description Words to search for, such as `volume profile`; upper and lower case are the same. */
+                query?: string;
+                /** @description Items per page. */
+                limit?: components["parameters"]["Limit"];
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of indicators. */
+            200: {
+                headers: {
+                    "Request-Id": components["headers"]["Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IndicatorPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            402: components["responses"]["PlanRequired"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listChartIndicators: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                layout_id: components["parameters"]["LayoutId"];
+                /** @description The chart's id within its layout (`Chart.id`). */
+                chart_id: components["parameters"]["ChartId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The chart's indicators. */
+            200: {
+                headers: {
+                    "Request-Id": components["headers"]["Request-Id"];
+                    ETag: components["headers"]["ETag"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChartIndicatorList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            402: components["responses"]["PlanRequired"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    addIndicator: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes a retried `POST` safe; see Writes. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+                /** @description The `ETag` the change is based on; a stale tag is a `412`. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                layout_id: components["parameters"]["LayoutId"];
+                /** @description The chart's id within its layout (`Chart.id`). */
+                chart_id: components["parameters"]["ChartId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "script_id": "2b7d4c1e-9f3a-4e6b-8c2d-1a5f7e9b3c4d",
+                 *       "inputs": {
+                 *         "input_0": 21
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["ChartIndicatorCreate"];
+            };
+        };
+        responses: {
+            /** @description The indicator on the chart. */
+            201: {
+                headers: {
+                    "Request-Id": components["headers"]["Request-Id"];
+                    ETag: components["headers"]["ETag"];
+                    Location: components["headers"]["Location"];
+                    "Idempotent-Replayed": components["headers"]["Idempotent-Replayed"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChartIndicator"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            402: components["responses"]["PlanRequired"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    removeIndicator: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The `ETag` the change is based on; a stale tag is a `412`. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                layout_id: components["parameters"]["LayoutId"];
+                /** @description The chart's id within its layout (`Chart.id`). */
+                chart_id: components["parameters"]["ChartId"];
+                /** @description An indicator on the chart (`ChartIndicator.id`). */
+                indicator_id: components["parameters"]["IndicatorId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Taken off. */
+            204: {
+                headers: {
+                    "Request-Id": components["headers"]["Request-Id"];
+                    ETag: components["headers"]["ETag"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            402: components["responses"]["PlanRequired"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getIndicatorOutput: {
+        parameters: {
+            query?: {
+                /** @description How many of the newest bars. */
+                bars?: number;
+            };
+            header?: never;
+            path: {
+                layout_id: components["parameters"]["LayoutId"];
+                /** @description The chart's id within its layout (`Chart.id`). */
+                chart_id: components["parameters"]["ChartId"];
+                /** @description An indicator on the chart (`ChartIndicator.id`). */
+                indicator_id: components["parameters"]["IndicatorId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The indicator's output, or its error. */
+            200: {
+                headers: {
+                    "Request-Id": components["headers"]["Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IndicatorOutput"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            402: components["responses"]["PlanRequired"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             429: components["responses"]["RateLimited"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -3655,6 +4310,177 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             402: components["responses"]["PlanRequired"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listScripts: {
+        parameters: {
+            query?: {
+                /** @description Items per page. */
+                limit?: components["parameters"]["Limit"];
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of your scripts. */
+            200: {
+                headers: {
+                    "Request-Id": components["headers"]["Request-Id"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScriptPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            402: components["responses"]["PlanRequired"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    createScript: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes a retried `POST` safe; see Writes. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "name": "RSI bands",
+                 *       "description": "RSI with a 70 and a 30 line.",
+                 *       "source": "//@version=6\nindicator(\"RSI bands\")\nlength = input.int(14, \"RSI length\", minval = 1)\nr = ta.rsi(close, length)\nplot(r, \"RSI\")\nhline(70)\nhline(30)\n"
+                 *     }
+                 */
+                "application/json": components["schemas"]["ScriptCreate"];
+            };
+        };
+        responses: {
+            /** @description The new script. */
+            201: {
+                headers: {
+                    "Request-Id": components["headers"]["Request-Id"];
+                    ETag: components["headers"]["ETag"];
+                    Location: components["headers"]["Location"];
+                    "Idempotent-Replayed": components["headers"]["Idempotent-Replayed"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Script"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            402: components["responses"]["PlanRequired"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getScript: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description One of your scripts (`Script.id`). */
+                script_id: components["parameters"]["ScriptId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The script. */
+            200: {
+                headers: {
+                    "Request-Id": components["headers"]["Request-Id"];
+                    ETag: components["headers"]["ETag"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Script"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            402: components["responses"]["PlanRequired"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    updateScript: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The `ETag` the change is based on; a stale tag is a `412`. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                /** @description One of your scripts (`Script.id`). */
+                script_id: components["parameters"]["ScriptId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "source": "//@version=6\nindicator(\"RSI bands\")\nlength = input.int(14, \"RSI length\", minval = 1)\nr = ta.rsi(close, length)\nplot(r, \"RSI\", r > 70 ? color.red : color.purple)\nhline(70)\nhline(30)\n"
+                 *     }
+                 */
+                "application/json": components["schemas"]["ScriptUpdate"];
+            };
+        };
+        responses: {
+            /** @description The script as changed. */
+            200: {
+                headers: {
+                    "Request-Id": components["headers"]["Request-Id"];
+                    ETag: components["headers"]["ETag"];
+                    "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Script"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            402: components["responses"]["PlanRequired"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             429: components["responses"]["RateLimited"];
             500: components["responses"]["Internal"];

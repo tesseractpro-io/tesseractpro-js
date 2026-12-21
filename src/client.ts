@@ -3,6 +3,7 @@ import { Realtime, type RealtimeOptions } from './realtime.js';
 import { Docs } from './resources/docs.js';
 import { DrawingTools } from './resources/drawing-tools.js';
 import { Drawings } from './resources/drawings.js';
+import { IndicatorCatalog } from './resources/indicators.js';
 import { Layouts } from './resources/layouts.js';
 import { Markets } from './resources/markets.js';
 import { Scripts } from './resources/scripts.js';
@@ -93,6 +94,7 @@ export class TesseractPro {
   readonly markets: Markets;
   readonly layouts: Layouts;
   readonly views: Views;
+  readonly indicators: IndicatorCatalog;
   readonly drawingTools: DrawingTools;
   readonly drawings: Drawings;
   readonly trading: Trading;
@@ -124,6 +126,7 @@ export class TesseractPro {
     this.markets = new Markets(this);
     this.layouts = new Layouts(this);
     this.views = new Views(this);
+    this.indicators = new IndicatorCatalog(this);
     this.drawingTools = new DrawingTools(this);
     this.drawings = new Drawings(this);
     this.trading = new Trading(this);

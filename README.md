@@ -94,6 +94,8 @@ Methods follow the operations of the [OpenAPI document](spec/openapi.yaml):
 | `tp.views.list()` | `GET /views` | `layouts:read` |
 | `tp.views.get(viewId)` (`'current'`: the chart the user used last) | `GET /views/{view_id}` | `layouts:read` |
 | `tp.views.setRange(viewId, { span })` | `PUT /views/{view_id}/range` | `layouts:write` |
+| `tp.views.addIndicator(viewId, { script_id, inputs }, { idempotencyKey })` | `POST /views/{view_id}/indicators` | `layouts:write` |
+| `tp.indicators.list({ query, limit })` | `GET /indicators` | `layouts:read` |
 | `tp.drawingTools.list()` | `GET /drawing-tools` | `drawings:read` |
 | `tp.drawings.list(layoutId, { market, timeframe, limit })` | `GET /layouts/{layout_id}/drawings` | `drawings:read` |
 | `tp.drawings.create(layoutId, drawing, { idempotencyKey })` | `POST /layouts/{layout_id}/drawings` | `drawings:write` |
@@ -104,6 +106,14 @@ Methods follow the operations of the [OpenAPI document](spec/openapi.yaml):
 | `tp.docs.search(query, { book, language, limit })` | `GET /docs/search` | any |
 | `tp.docs.get(book, { path, language })` | `GET /docs/{book}/page` | any |
 | `tp.scripts.check(source)` | `POST /scripts/check` | `scripts:read` |
+| `tp.scripts.list({ limit })` | `GET /scripts` | `scripts:read` |
+| `tp.scripts.get(scriptId)` | `GET /scripts/{script_id}` | `scripts:read` |
+| `tp.scripts.create({ name, description, source }, { idempotencyKey })` | `POST /scripts` | `scripts:write` |
+| `tp.scripts.update(scriptId, changes, { ifMatch })` | `PATCH /scripts/{script_id}` | `scripts:write` |
+| `tp.layouts.charts.indicators.list(layoutId, chartId)` | `GET /layouts/{layout_id}/charts/{chart_id}/indicators` | `layouts:read` |
+| `tp.layouts.charts.indicators.add(layoutId, chartId, { script_id, inputs }, { idempotencyKey, ifMatch })` | `POST /layouts/{layout_id}/charts/{chart_id}/indicators` | `layouts:write` |
+| `tp.layouts.charts.indicators.remove(layoutId, chartId, indicatorId, { ifMatch })` | `DELETE /layouts/{layout_id}/charts/{chart_id}/indicators/{indicator_id}` | `layouts:write` |
+| `tp.layouts.charts.indicators.output(layoutId, chartId, indicatorId, { bars })` | `GET /layouts/{layout_id}/charts/{chart_id}/indicators/{indicator_id}/output` | `layouts:read` |
 
 Request and response types are exported by name (`Market`, `Candle`, `Drawing`,
 `DrawingCreate`, `Order`, `OrderCreate`, …), generated from the spec.

@@ -8,6 +8,8 @@ const DRAWING = '0c4d2a1b-6e8f-4a0b-9c1d-2e3f4a5b6c7d';
 const CHART = 'c-7Qm2';
 const ACCOUNT = '8a3e5c1f-2b4d-4e6f-9a1b-3c5d7e9f0a2b';
 const ORDER = '4f2a9c7e-1b3d-4e5f-8a6b-7c9d0e1f2a3b';
+const SCRIPT = '2b7d4c1e-9f3a-4e6b-8c2d-1a5f7e9b3c4d';
+const INDICATOR = '6f1e2d3c-4b5a-4968-8778-695a4b3c2d1e';
 
 let mock: MockServer;
 let tp: TesseractPro;
@@ -51,6 +53,7 @@ const calls: Record<string, { call: () => Promise<unknown>; unwrap?: (body: unkn
   updateChart: { call: () => tp.layouts.charts.update(LAYOUT, CHART, fixture('ChartUpdate'), { ifMatch: '"v1"' }) },
   listViews: { call: () => tp.views.list() },
   getView: { call: () => tp.views.get('current') },
+  addViewIndicator: { call: () => tp.views.addIndicator('current', fixture('ChartIndicatorCreate')) },
   setChartView: { call: () => tp.views.setRange('current', { span: '2W' }) },
   listDrawingTools: { call: () => tp.drawingTools.list(), unwrap: data },
   listDrawings: { call: async () => (await tp.drawings.list(LAYOUT, { market: 'btcusdt', timeframe: '1h' })).body },
@@ -86,6 +89,15 @@ const calls: Record<string, { call: () => Promise<unknown>; unwrap?: (body: unkn
     unwrap: data,
   },
   getDoc: { call: () => tp.docs.get('tscript', { path: 'reference/ta', language: 'nl' }) },
+  listScripts: { call: async () => (await tp.scripts.list({ limit: 20 })).body },
+  getScript: { call: () => tp.scripts.get(SCRIPT) },
+  createScript: { call: () => tp.scripts.create(fixture('ScriptCreate')) },
+  updateScript: { call: () => tp.scripts.update(SCRIPT, { name: 'RSI 70/30' }, { ifMatch: '"s1"' }) },
+  listIndicators: { call: async () => (await tp.indicators.list({ query: 'vwap' })).body },
+  listChartIndicators: { call: () => tp.layouts.charts.indicators.list(LAYOUT, CHART), unwrap: data },
+  addIndicator: { call: () => tp.layouts.charts.indicators.add(LAYOUT, CHART, fixture('ChartIndicatorCreate')) },
+  removeIndicator: { call: () => tp.layouts.charts.indicators.remove(LAYOUT, CHART, INDICATOR) },
+  getIndicatorOutput: { call: () => tp.layouts.charts.indicators.output(LAYOUT, CHART, INDICATOR, { bars: 10 }) },
   checkScript: { call: () => tp.scripts.check('//@version=6\nindicator("RSI")\nplot(ta.rsi(close, 14))\n') },
 };
 
