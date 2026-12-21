@@ -1053,7 +1053,7 @@ export interface components {
              * @description When the tab opened.
              */
             opened_at: string;
-            /** @description When the user last interacted with the tab; `null` when not yet. */
+            /** @description When the user last interacted with the tab; `null` while the user has not interacted with it since it opened. */
             last_active_at: string | null;
         };
         /** @description Every chart open in the app, the current one first. */
@@ -1077,12 +1077,12 @@ export interface components {
             span?: string;
             /**
              * Format: int64
-             * @description The first time to show, epoch ms; not in the future. Without `end`, everything up to the newest bar.
+             * @description The first time to show, epoch ms; at most now. Without `end`, everything up to the newest bar.
              */
             start?: number;
             /**
              * Format: int64
-             * @description The last time to show, epoch ms; not in the future. Alone, the zoom stays and the chart scrolls to it.
+             * @description The last time to show, epoch ms; at most now. Alone, the zoom stays and the chart scrolls to it.
              */
             end?: number;
         };
