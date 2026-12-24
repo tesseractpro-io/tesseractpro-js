@@ -174,11 +174,19 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Set a chart's market or timeframe
+         * Set a chart's market, timeframe or scaling
          * @description Changes one chart and nothing else in the layout; concurrent edits
          *     to other parts of the layout in the app are kept. Open apps show the
          *     change at once. With `If-Match`, the change applies only while the
          *     layout's `ETag` is unchanged.
+         *
+         *     `scaling` locks the ratio between price and time of the timeframes it
+         *     names, or gives them back to auto; the chart need not show them.
+         *     Scaling is saved per market and timeframe of a layout: charts of the
+         *     same layout on the same market and timeframe share it. A timeframe
+         *     whose scale type is logarithmic in the app cannot be locked
+         *     (`validation-failed`); choose another scale type in the app first.
+         *     When one part of a request is refused, nothing of it applies.
          */
         patch: operations["updateChart"];
         trace?: never;
@@ -462,6 +470,14 @@ export interface paths {
          * @description Sets the fields given. `points` replaces all points; `constants`
          *     sets the constants given and keeps the others. Validation is that of
          *     `createDrawing`.
+         *
+         *     An alert can watch an area that the drawing's tool calculates, such
+         *     as a zone or a channel. Only a chart in the app can calculate it.
+         *     When the change can move such an area, its alerts pause and the
+         *     answer has `alerts_wait_for_chart: true`. They go on by themselves
+         *     once a chart with the drawing is open in the app, at once when one
+         *     already is. A price that crossed the area during the pause does not
+         *     trigger them.
          */
         patch: operations["updateDrawing"];
         trace?: never;
@@ -688,8 +704,9 @@ export interface paths {
          *       fills.
          *     - `quantity` is in the market's base currency, a whole multiple of
          *       the market's `lot_size` and at least its `min_quantity`. Prices
-         *       and `trail_amount` are whole multiples of the market's tick,
-         *       `10^-precision`. Off-grid values are refused, never rounded.
+         *       and `trail_amount` are whole multiples of the market's tick: its
+         *       `tick_size`, or `10^-precision` when that is `null`. Off-grid
+         *       values are refused, never rounded.
          *     - A buy limit at or above the market, a sell limit at or below it, or
          *       a stop the market has already passed, is refused: it would fill or
          *       trigger at once.
@@ -1106,6 +1123,8 @@ export interface components {
             asset_type: components["schemas"]["AssetType"];
             /** @description The number of decimals the app shows the market's prices with. */
             precision: number;
+            /** @description The step the market's prices move in (0.25 for es, an index future); the prices of an order are whole multiples of it. `null` when it is one unit of the last decimal, `10^-precision`. */
+            tick_size?: number | null;
             /** @description Trades around the clock (no session calendar). */
             continuous: boolean;
             /** @description In a trading session right now. */
@@ -1272,6 +1291,47 @@ export interface components {
              * @enum {string}
              */
             placement: "tiled" | "floating";
+            /**
+             * @description How the price scale is controlled, by timeframe (`15m`, `1h`), for
+             *     the market the chart shows: the timeframe the chart shows and
+             *     every other one with a saved scaling. A timeframe that is not
+             *     listed is on auto. Empty when `market` is `null`.
+             */
+            scaling: {
+                [key: string]: components["schemas"]["ChartScaling"];
+            };
+        };
+        /** @description How the price scale of a chart is controlled on one timeframe. */
+        ChartScaling: {
+            /**
+             * @description `auto`: the chart fits the prices on screen. `locked`: the ratio
+             *     between price and time is fixed. `free`: the scale stays where
+             *     the user put it.
+             * @enum {string}
+             */
+            mode: "auto" | "locked" | "free";
+            /**
+             * @description The locked ratio, in price units per bar: this price distance is
+             *     as high on screen as one bar is wide. `null` unless `mode` is
+             *     `locked`.
+             */
+            ratio: number | null;
+        };
+        /** @description The scaling to set on one timeframe. */
+        ChartScalingUpdate: {
+            /**
+             * @description `auto`: the chart fits the prices on screen. `locked`: the ratio
+             *     between price and time is fixed at `ratio`. `free`: the scale
+             *     stays where it is, for the user to move.
+             * @enum {string}
+             */
+            mode: "auto" | "locked" | "free";
+            /**
+             * @description The ratio to lock, in price units per bar, from 1e-12 to 1e10:
+             *     this price distance is as high on screen as one bar is wide.
+             *     Required with `locked`; left out or `null` with the other modes.
+             */
+            ratio?: number | null;
         };
         /** @description The changes to a chart; at least one field. */
         ChartUpdate: {
@@ -1279,6 +1339,16 @@ export interface components {
             market?: components["schemas"]["MarketId"];
             /** @description The timeframe the chart shows from now on. */
             timeframe?: components["schemas"]["Timeframe"];
+            /**
+             * @description The price scale of each timeframe to change, by timeframe (`15m`,
+             *     `1h`), for the market the chart shows, or `market` when the
+             *     request sets it. The timeframes must be offered in the layout's
+             *     space; the chart need not show them. Timeframes left out stay as
+             *     they are.
+             */
+            scaling?: {
+                [key: string]: components["schemas"]["ChartScalingUpdate"];
+            };
         };
         /**
          * @description A chart open in the app: one browser tab, window or phone showing
@@ -1734,6 +1804,8 @@ export interface components {
              * @description When the drawing last changed.
              */
             updated_at: string;
+            /** @description Only in the answer of `updateDrawing`, and only when `true`: alerts on this drawing are paused until a chart in the app has calculated the area they watch. */
+            alerts_wait_for_chart?: boolean;
         };
         /** @description A new drawing. */
         DrawingCreate: {
@@ -2802,12 +2874,6 @@ export interface operations {
         };
         requestBody: {
             content: {
-                /**
-                 * @example {
-                 *       "market": "ethusdt",
-                 *       "timeframe": "4h"
-                 *     }
-                 */
                 "application/json": components["schemas"]["ChartUpdate"];
             };
         };

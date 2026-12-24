@@ -41,8 +41,8 @@ for (let attempt = 0; !position; attempt++) {
 console.log(`${position.side} ${position.quantity} ${position.market} at ${position.entry_price}`);
 
 const protectedPosition = await tp.trading.positions.update(accountId, market.id, {
-  stop_loss_price: roundToTick(position.entry_price * 0.98, market.precision),
-  take_profit_price: roundToTick(position.entry_price * 1.04, market.precision),
+  stop_loss_price: roundToTick(position.entry_price * 0.98, market),
+  take_profit_price: roundToTick(position.entry_price * 1.04, market),
 });
 console.log(`stop loss ${protectedPosition.stop_loss?.price}, take profit ${protectedPosition.take_profit?.price}`);
 

@@ -32,13 +32,13 @@ try {
     side: 'buy',
     type: 'limit',
     quantity,
-    price: roundToTick(quote.price * 0.98, market.precision),
+    price: roundToTick(quote.price * 0.98, market),
   });
   if (!order) throw new Error('no order in the answer');
   console.log(`placed ${order.side} ${order.type} ${order.quantity} ${order.market} at ${order.price}: ${order.id}`);
 
   const moved = await tp.trading.orders.modify(accountId, order.id, {
-    price: roundToTick(quote.price * 0.97, market.precision),
+    price: roundToTick(quote.price * 0.97, market),
   });
   console.log(`moved to ${moved.price}`);
 

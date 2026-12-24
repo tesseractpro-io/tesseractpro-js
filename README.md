@@ -90,7 +90,7 @@ Methods follow the operations of the [OpenAPI document](spec/openapi.yaml):
 | `tp.layouts.list({ limit })` | `GET /layouts` | `layouts:read` |
 | `tp.layouts.get(layoutId)` | `GET /layouts/{layout_id}` | `layouts:read` |
 | `tp.layouts.charts.get(layoutId, chartId)` | `GET /layouts/{layout_id}/charts/{chart_id}` | `layouts:read` |
-| `tp.layouts.charts.update(layoutId, chartId, { market, timeframe }, { ifMatch })` | `PATCH /layouts/{layout_id}/charts/{chart_id}` | `layouts:write` |
+| `tp.layouts.charts.update(layoutId, chartId, { market, timeframe, scaling }, { ifMatch })` | `PATCH /layouts/{layout_id}/charts/{chart_id}` | `layouts:write` |
 | `tp.views.list()` | `GET /views` | `layouts:read` |
 | `tp.views.get(viewId)` (`'current'`: the chart the user used last) | `GET /views/{view_id}` | `layouts:read` |
 | `tp.views.setRange(viewId, { span })` | `PUT /views/{view_id}/range` | `layouts:write` |
@@ -158,7 +158,7 @@ try {
     side: 'buy',
     type: 'limit',
     quantity: quantityFromAmount(1000, quote.price, market.lot_size), // 1000 USDT, rounded down to the lot
-    price: roundToTick(quote.price * 0.98, market.precision),
+    price: roundToTick(quote.price * 0.98, market),
     leverage: 10,
   });
 } catch (error) {
@@ -168,13 +168,14 @@ try {
 ```
 
 Orders must be on the market's grid: a quantity a whole multiple of `lot_size` and at least
-`min_quantity`, prices on the tick `10^-precision`. The API refuses off-grid values and never
-rounds them; these helpers do it the way the Trading panel does:
+`min_quantity`, prices on its tick: its `tick_size` (0.25 for `es`), or `10^-precision` when
+that is `null`. The API refuses off-grid values and never rounds them; these helpers do it the
+way the Trading panel does:
 
 | Helper | Result |
 |---|---|
 | `quantityFromAmount(amount, price, lotSize)` | `floor(amount / price / lotSize) × lotSize`, the quantity an amount of quote currency buys |
-| `roundToTick(price, precision)` | the price rounded to the nearest tick |
+| `roundToTick(price, market)` | the price rounded to the nearest tick |
 | `requiredMargin(quantity, price, leverage)` | `quantity × price / leverage`, the margin an order reserves |
 | `estimatedLiquidationPrice(side, entryPrice, leverage)` | a long at `entry × (1 − 0.5 / leverage)`, a short at `entry × (1 + 0.5 / leverage)` |
 

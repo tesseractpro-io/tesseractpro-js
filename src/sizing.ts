@@ -1,6 +1,8 @@
 // Order sizing as the Trading panel does it. Orders must be on the market's grid
-// (`lot_size`, the tick `10^-precision`); the API refuses off-grid values and never
-// rounds them, so these helpers round before an order is placed.
+// (its `lot_size` and its tick); the API refuses off-grid values and never rounds
+// them, so these helpers round before an order is placed.
+
+import type { Market } from './types.js';
 
 /** Steps that a float division lands just below (0.3 / 0.1 = 2.9999…) still count. */
 const EPSILON = 1e-9;
@@ -33,19 +35,36 @@ export function quantityFromAmount(amount: number, price: number, lotSize: numbe
   return Number((lots * lotSize).toFixed(decimals(lotSize)));
 }
 
+/** `value` in units of `10^-places`, exactly; `places` is at least `decimals(value)`. */
+function units(value: number, places: number): bigint {
+  const [mantissa = '', exponent = '0'] = String(value).split('e');
+  const [whole = '', fraction = ''] = mantissa.split('.');
+  return BigInt(whole + fraction) * 10n ** BigInt(Number(exponent) - fraction.length + places);
+}
+
 /**
- * A price on the market's tick (`10^-precision`), rounded to the nearest tick; a price
- * halfway between two ticks rounds up. The shift is done on the decimal digits, so a
- * value such as 98817.295 rounds as written, not as its binary approximation.
+ * A price on the market's tick: its `tick_size`, or `10^-precision` when it has none. The
+ * price is rounded to the nearest tick; halfway between two ticks rounds up. The arithmetic
+ * is done on the decimal digits, so a value such as 98817.295 rounds as written, not as its
+ * binary approximation.
+ *
+ * ```ts
+ * const market = await tp.markets.get('es'); // tick_size 0.25
+ * roundToTick(6843.37, market); // 6843.25
+ * ```
  */
-export function roundToTick(price: number, precision: number): number {
+export function roundToTick(price: number, market: Pick<Market, 'precision' | 'tick_size'>): number {
+  const { precision, tick_size: tickSize } = market;
   assertPositive('price', price);
   if (!Number.isInteger(precision) || precision < 0) {
     throw new RangeError(`precision must be a whole number of decimals, got ${precision}`);
   }
-  const [mantissa, exponent = '0'] = String(price).split('e');
-  const ticks = Math.round(Number(`${mantissa}e${Number(exponent) + precision}`));
-  return Number(`${ticks}e-${precision}`);
+  const tick = tickSize ?? Number(`1e-${precision}`);
+  assertPositive('tick_size', tick);
+  const places = Math.max(decimals(price), decimals(tick));
+  const step = units(tick, places);
+  const ticks = (2n * units(price, places) + step) / (2n * step);
+  return Number(`${ticks * step}e-${places}`);
 }
 
 /** The margin an order reserves from `available`: `quantity × price / leverage`. */

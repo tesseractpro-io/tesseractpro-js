@@ -4,5 +4,16 @@
   },
   {
     "market": "eurusd"
+  },
+  {
+    "scaling": {
+      "15m": {
+        "mode": "locked",
+        "ratio": 4.25
+      },
+      "1h": {
+        "mode": "auto"
+      }
+    }
   }
 ]

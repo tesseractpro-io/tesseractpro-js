@@ -111,6 +111,7 @@ type Schema = Record<string, unknown> & {
   anyOf?: Schema[];
   items?: Schema;
   properties?: Record<string, Schema>;
+  additionalProperties?: Schema | boolean;
 };
 
 const documents = { rest: openapi, events: asyncapi };
@@ -151,6 +152,10 @@ function walk(kind: PayloadKind, schema: Schema, value: unknown): void {
     for (const [key, property] of Object.entries(schema.properties)) {
       if (key in value) walk(kind, property, (value as Record<string, unknown>)[key]);
     }
+  }
+  const entry = schema.additionalProperties;
+  if (typeof entry === 'object' && typeof value === 'object' && !Array.isArray(value)) {
+    for (const [key, item] of Object.entries(value)) if (!schema.properties?.[key]) walk(kind, entry, item);
   }
 }
 
