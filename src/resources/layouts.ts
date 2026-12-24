@@ -103,8 +103,8 @@ export class Charts {
   }
 
   /**
-   * Sets a chart's market or timeframe (`updateChart`), and nothing else in the
-   * layout. With `ifMatch`, only while the layout is unchanged. Scope `layouts:write`.
+   * Sets a chart's market, timeframe or scaling (`updateChart`), and nothing else in
+   * the layout. With `ifMatch`, only while the layout is unchanged. Scope `layouts:write`.
    */
   async update(
     layoutId: string,

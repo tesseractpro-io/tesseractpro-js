@@ -31,21 +31,43 @@ describe('quantityFromAmount', () => {
 
 describe('roundToTick', () => {
   it('rounds to the nearest tick of the market precision', () => {
-    expect(roundToTick(99837.0312, 2)).toBe(99837.03);
-    expect(roundToTick(1.234567, 4)).toBe(1.2346);
-    expect(roundToTick(101873.5, 0)).toBe(101874);
+    expect(roundToTick(99837.0312, { precision: 2, tick_size: null })).toBe(99837.03);
+    expect(roundToTick(1.234567, { precision: 4, tick_size: null })).toBe(1.2346);
+    expect(roundToTick(101873.5, { precision: 0, tick_size: null })).toBe(101874);
   });
 
   it('rounds a halfway price up, as written in decimal', () => {
     // 98817.295 is stored as 98817.29499…; toFixed(2) would give 98817.29.
-    expect(roundToTick(98817.295, 2)).toBe(98817.3);
-    expect(roundToTick(1.005, 2)).toBe(1.01);
-    expect(roundToTick(1.5e-7, 7)).toBe(2e-7);
+    expect(roundToTick(98817.295, { precision: 2, tick_size: null })).toBe(98817.3);
+    expect(roundToTick(1.005, { precision: 2, tick_size: null })).toBe(1.01);
+    expect(roundToTick(1.5e-7, { precision: 7, tick_size: null })).toBe(2e-7);
+  });
+
+  it('rounds to the price step of a market that has its own', () => {
+    const es = { precision: 2, tick_size: 0.25 };
+    expect(roundToTick(6843.37, es)).toBe(6843.25);
+    expect(roundToTick(6843.38, es)).toBe(6843.5);
+    expect(roundToTick(6843.375, es)).toBe(6843.5); // halfway
+    expect(roundToTick(6843.5, es)).toBe(6843.5);
+  });
+
+  it('returns a value on the price step, without float residue', () => {
+    const gc = { precision: 2, tick_size: 0.1 };
+    expect(roundToTick(4512.34, gc)).toBe(4512.3);
+    // Halfway as written; 45124 * 0.1 is 4512.400000000001 in floats.
+    expect(roundToTick(4512.35, gc)).toBe(4512.4);
+    expect(roundToTick(0.30000004, { precision: 8, tick_size: 1e-7 })).toBe(0.3);
+    expect(roundToTick(1234, { precision: 0, tick_size: 5 })).toBe(1235);
+  });
+
+  it('refuses a price step that is not positive', () => {
+    expect(() => roundToTick(1, { precision: 2, tick_size: 0 })).toThrow(RangeError);
+    expect(() => roundToTick(1, { precision: 2, tick_size: Number.NaN })).toThrow(RangeError);
   });
 
   it('refuses a precision that is not a whole number of decimals', () => {
-    expect(() => roundToTick(1, -1)).toThrow(RangeError);
-    expect(() => roundToTick(1, 1.5)).toThrow(RangeError);
+    expect(() => roundToTick(1, { precision: -1, tick_size: null })).toThrow(RangeError);
+    expect(() => roundToTick(1, { precision: 1.5, tick_size: null })).toThrow(RangeError);
   });
 });
 
